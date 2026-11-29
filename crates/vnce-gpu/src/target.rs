@@ -40,9 +40,9 @@ struct Pending {
 /// An offscreen image on the GPU that can be rendered to and read back as a [`Canvas`].
 ///
 /// The texture format is [`RenderTarget::FORMAT`] (sRGB): shaders write linear colors and
-/// the canvas receives sRGB pixels, like every other canvas. Render to
-/// [`RenderTarget::view`] with your own `wgpu` render passes, or with the helpers of this
-/// crate, then call [`RenderTarget::read_into`].
+/// the canvas receives sRGB pixels, like every other canvas. Render to it with the helpers
+/// of this crate ([`ShaderQuad`](crate::ShaderQuad), [`MeshRenderer`](crate::MeshRenderer)),
+/// then call [`RenderTarget::read_into`] or [`RenderTarget::show`].
 #[derive(Debug)]
 pub struct RenderTarget {
     texture: wgpu::Texture,
@@ -60,6 +60,9 @@ pub struct RenderTarget {
 
 impl RenderTarget {
     /// The texture format of every render target.
+    // For the native window only: hidden, and outside the SemVer promise (also `texture`
+    // and `view` below).
+    #[doc(hidden)]
     pub const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 
     /// Creates a render target of `width` × `height` pixels. Sizes are clamped to
@@ -140,12 +143,14 @@ impl RenderTarget {
 
     /// The texture, for copies and advanced use.
     #[must_use]
+    #[doc(hidden)]
     pub fn texture(&self) -> &wgpu::Texture {
         &self.texture
     }
 
     /// The view to render to (color attachment of a render pass).
     #[must_use]
+    #[doc(hidden)]
     pub fn view(&self) -> &wgpu::TextureView {
         &self.view
     }

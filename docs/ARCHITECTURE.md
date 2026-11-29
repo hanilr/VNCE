@@ -187,8 +187,10 @@ converted through the same pixel modes. Enabled with a `gpu` feature flag.
   with `naga` for readable errors) and `MeshRenderer` (colored meshes with a depth buffer
   and MSAA, lowered to what the adapter supports, lit by a sun and ambient light and faded
   into distance fog per pixel in world space; vertices without a normal stay unlit), with
-  a small `Mat4` type and vector helpers. Users can
-  also write their own `wgpu` passes; the `wgpu` crate is re-exported.
+  a small `Mat4` type and vector helpers. `wgpu` is not part of the public API (since
+  1.0): `GpuOptions` and `GpuInfo` use vnce's own `Backend`, `Backends` and
+  `DeviceKind`, and the few `wgpu` handles the native window needs are hidden
+  (`#[doc(hidden)]`, outside the SemVer promise).
 - The math (`Mat4`, `Vec3`) lives in `vnce_core::math`, so CPU renderers and game code
   without the `gpu` feature use the same types; `vnce_gpu` re-exports `Camera3d`, `Mat4` and `Vec3`. The
   uniforms store `Mat4::cols`, since `vnce-core` does not depend on `bytemuck`.

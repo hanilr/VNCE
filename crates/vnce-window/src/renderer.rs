@@ -9,7 +9,6 @@
 use std::collections::HashMap;
 
 use vnce_core::{Buffer, Cell, Color, Modifiers, Rect};
-use vnce_gpu::wgpu;
 use vnce_raster::{Canvas, Rgba};
 use vnce_term::{FrameView, ImageView};
 

@@ -29,7 +29,7 @@ pub fn linear_rgba(color: Rgba) -> [f32; 4] {
 
 /// A canvas pixel as a `wgpu` clear color (linear).
 #[must_use]
-pub fn clear_color(color: Rgba) -> wgpu::Color {
+pub(crate) fn clear_color(color: Rgba) -> wgpu::Color {
     let [r, g, b, a] = linear_rgba(color);
     wgpu::Color {
         r: f64::from(r),

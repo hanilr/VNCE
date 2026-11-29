@@ -41,8 +41,8 @@ Add `window` to the features to play them in a window (`--features gpu,window,au
   numbers, save files.
 - **Widgets:** layout, text with wrapping, lists, tables, tabs, gauges, sliders,
   checkboxes, buttons, text fields, popups and an FPS overlay, with the mouse.
-- **The GPU** with `wgpu`: full-screen shaders, lit 3D meshes with fog, your own render
-  passes; a software fallback without a GPU.
+- **The GPU** with `wgpu`: full-screen shaders, lit 3D meshes with fog; a software
+  fallback without a GPU.
 - **Sound:** a mixer with volume groups and fades, WAV and OGG files, sound effects and
   tunes generated in code, clean sample rate conversion.
 - **Assets** by name from a folder, a pack file or the program itself, with hot reload.

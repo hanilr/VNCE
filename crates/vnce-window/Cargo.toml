@@ -34,6 +34,7 @@ vnce-gpu.workspace = true
 vnce-raster = { workspace = true, features = ["png", "ttf"] }
 vnce-runtime.workspace = true
 vnce-term.workspace = true
+wgpu.workspace = true
 winit.workspace = true
 
 # Android: the app's event loop through its native activity (`android_main`).

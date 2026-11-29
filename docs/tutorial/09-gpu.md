@@ -109,38 +109,29 @@ The shader can read the game's own values: `shader.set_params` fills `globals.pa
 with four `vec4<f32>` (a camera position, a color, a score), and `globals.frame` holds the
 frame number passed to `render`.
 
-## Your own render passes
+## Choosing the GPU
 
-`RenderTarget::view()` is an ordinary `wgpu` texture view, and `gpu.device()` and
-`gpu.queue()` are `wgpu`'s own objects (the crate re-exports its `wgpu` as
-`vnce::vnce_gpu::wgpu`), so any `wgpu` code can draw into a target:
+`GpuOptions` chooses which GPU and which graphics API may be used, and `gpu.info()` tells
+which one was found (for a status line or a log):
 
 ```rust,no_run
-use vnce::vnce_gpu::{Gpu, GpuOptions, RenderTarget, wgpu};
+use vnce::vnce_gpu::{Backend, Backends, DeviceKind, Gpu, GpuOptions};
 
-let gpu = Gpu::new(GpuOptions::default())?;
-let target = RenderTarget::new(&gpu, 320, 180);
-let mut encoder = gpu
-    .device()
-    .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-{
-    let _pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-            view: target.view(),
-            depth_slice: None,
-            resolve_target: None,
-            ops: wgpu::Operations {
-                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                store: wgpu::StoreOp::Store,
-            },
-        })],
-        ..wgpu::RenderPassDescriptor::default()
-    });
-    // set_pipeline, set_bind_group, draw ... with your own pipeline.
+let mut options = GpuOptions::default();
+options.backends = Backends::none().with(Backend::Vulkan).with(Backend::Gl);
+let gpu = Gpu::new(options)?;
+let info = gpu.info();
+if info.kind == DeviceKind::Software {
+    println!("no graphics card: {} renders on the CPU", info.name);
 }
-gpu.queue().submit([encoder.finish()]);
 # Ok::<(), vnce::vnce_gpu::GpuError>(())
 ```
+
+Players can choose too, without a new build: `VNCE_GPU_BACKEND=gl` or `VNCE_GPU_POWER=low`
+override the options.
+
+The engine draws with `wgpu`, but `wgpu` itself is not part of vnce's API (it changes
+often); `ShaderQuad` and the mesh renderer of the next chapter cover what games draw.
 
 ## Reading pictures back
 

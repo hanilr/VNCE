@@ -77,8 +77,7 @@ For GPU rendering, enable the `gpu` feature (`vnce = { version = "0.6",
 features = ["gpu"] }`): `vnce_gpu` renders with `wgpu` (Vulkan, DX12, Metal or OpenGL, with a
 software fallback) into a `RenderTarget` that is read back into a canvas and shown like any
 other image. It comes with a full-screen shader helper (`ShaderQuad`) and a 3D mesh renderer
-(`MeshRenderer`, with sun and ambient light and distance fog); your own `wgpu` render passes
-work too.
+(`MeshRenderer`, with sun and ambient light and distance fog).
 
 To release a game, enable the `window` feature: `vnce::run` then opens the same game in its
 own native window (`winit` and `wgpu`), with cells drawn on the GPU from the bundled

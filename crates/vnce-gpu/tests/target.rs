@@ -101,12 +101,7 @@ impl Backend for Window {
             match image {
                 ImageView::Pixels { .. } => counts.0 += 1,
                 ImageView::External { image, .. } => {
-                    assert!(
-                        image
-                            .handle()
-                            .downcast_ref::<vnce_gpu::wgpu::TextureView>()
-                            .is_some()
-                    );
+                    assert!(image.handle().downcast_ref::<wgpu::TextureView>().is_some());
                     counts.1 += 1;
                 }
                 _ => panic!("an image kind this test does not know"),

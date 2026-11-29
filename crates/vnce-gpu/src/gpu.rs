@@ -27,6 +27,145 @@ pub enum Power {
     Low,
 }
 
+/// A graphics API.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Backend {
+    /// Vulkan (Windows, Linux, Android).
+    Vulkan,
+    /// Direct3D 12 (Windows).
+    Dx12,
+    /// Metal (macOS, iOS).
+    Metal,
+    /// OpenGL or OpenGL ES (everywhere, the slowest).
+    Gl,
+    /// An API vnce has no name for (only reported in [`GpuInfo`], never chosen).
+    Other,
+}
+
+impl Backend {
+    /// The same API in `wgpu`'s terms (none for [`Backend::Other`]).
+    fn to_wgpu(self) -> wgpu::Backends {
+        match self {
+            Self::Vulkan => wgpu::Backends::VULKAN,
+            Self::Dx12 => wgpu::Backends::DX12,
+            Self::Metal => wgpu::Backends::METAL,
+            Self::Gl => wgpu::Backends::GL,
+            Self::Other => wgpu::Backends::empty(),
+        }
+    }
+
+    /// The API `wgpu` reports.
+    fn from_wgpu(backend: wgpu::Backend) -> Self {
+        match backend {
+            wgpu::Backend::Vulkan => Self::Vulkan,
+            wgpu::Backend::Dx12 => Self::Dx12,
+            wgpu::Backend::Metal => Self::Metal,
+            wgpu::Backend::Gl => Self::Gl,
+            _ => Self::Other,
+        }
+    }
+}
+
+impl fmt::Display for Backend {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Vulkan => "vulkan",
+            Self::Dx12 => "dx12",
+            Self::Metal => "metal",
+            Self::Gl => "gl",
+            Self::Other => "other",
+        })
+    }
+}
+
+/// A set of graphics APIs, for [`GpuOptions::backends`].
+///
+/// ```
+/// use vnce_gpu::{Backend, Backends};
+///
+/// let vulkan_or_gl = Backends::none().with(Backend::Vulkan).with(Backend::Gl);
+/// assert!(vulkan_or_gl.contains(Backend::Gl));
+/// assert!(!vulkan_or_gl.contains(Backend::Dx12));
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Backends(wgpu::Backends);
+
+impl Backends {
+    /// Every native graphics API: Vulkan, Direct3D 12, Metal and OpenGL.
+    #[must_use]
+    pub fn all() -> Self {
+        Self(native_backends())
+    }
+
+    /// No graphics API.
+    #[must_use]
+    pub fn none() -> Self {
+        Self(wgpu::Backends::empty())
+    }
+
+    /// The set with `backend` added.
+    #[must_use]
+    pub fn with(self, backend: Backend) -> Self {
+        Self(self.0 | backend.to_wgpu())
+    }
+
+    /// Whether `backend` is in the set.
+    #[must_use]
+    pub fn contains(self, backend: Backend) -> bool {
+        let wanted = backend.to_wgpu();
+        !wanted.is_empty() && self.0.contains(wanted)
+    }
+
+    /// Whether the set is empty.
+    #[must_use]
+    pub fn is_empty(self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl Default for Backends {
+    /// Every native graphics API.
+    fn default() -> Self {
+        Self::all()
+    }
+}
+
+impl From<Backend> for Backends {
+    fn from(backend: Backend) -> Self {
+        Self::none().with(backend)
+    }
+}
+
+/// What kind of device a GPU is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum DeviceKind {
+    /// A graphics card of its own.
+    Discrete,
+    /// A GPU built into the processor.
+    Integrated,
+    /// A GPU of a virtual machine.
+    Virtual,
+    /// Rendering on the CPU (WARP, llvmpipe, lavapipe).
+    Software,
+    /// Unknown.
+    Other,
+}
+
+impl DeviceKind {
+    /// The kind `wgpu` reports.
+    fn from_wgpu(device_type: wgpu::DeviceType) -> Self {
+        match device_type {
+            wgpu::DeviceType::DiscreteGpu => Self::Discrete,
+            wgpu::DeviceType::IntegratedGpu => Self::Integrated,
+            wgpu::DeviceType::VirtualGpu => Self::Virtual,
+            wgpu::DeviceType::Cpu => Self::Software,
+            wgpu::DeviceType::Other => Self::Other,
+        }
+    }
+}
+
 /// Options for [`Gpu::new`].
 ///
 /// Environment variables override them (see [`GpuOptions::apply_env`]), so users can
@@ -39,7 +178,7 @@ pub struct GpuOptions {
     /// is available. Slow, but it works on machines without a GPU.
     pub allow_software: bool,
     /// The graphics APIs that may be used.
-    pub backends: wgpu::Backends,
+    pub backends: Backends,
 }
 
 impl Default for GpuOptions {
@@ -47,7 +186,7 @@ impl Default for GpuOptions {
         Self {
             power: Power::High,
             allow_software: true,
-            backends: native_backends(),
+            backends: Backends::all(),
         }
     }
 }
@@ -73,15 +212,16 @@ impl GpuOptions {
     #[must_use]
     pub fn apply_env(mut self, env: impl Fn(&str) -> Option<String>) -> Self {
         if let Some(value) = env("VNCE_GPU_BACKEND") {
-            let mut backends = wgpu::Backends::empty();
+            let mut backends = Backends::none();
             for name in value.split(',') {
-                backends |= match name.trim().to_ascii_lowercase().as_str() {
-                    "vulkan" | "vk" => wgpu::Backends::VULKAN,
-                    "dx12" | "d3d12" => wgpu::Backends::DX12,
-                    "metal" | "mtl" => wgpu::Backends::METAL,
-                    "gl" | "gles" | "opengl" => wgpu::Backends::GL,
-                    _ => wgpu::Backends::empty(),
+                let backend = match name.trim().to_ascii_lowercase().as_str() {
+                    "vulkan" | "vk" => Backend::Vulkan,
+                    "dx12" | "d3d12" => Backend::Dx12,
+                    "metal" | "mtl" => Backend::Metal,
+                    "gl" | "gles" | "opengl" => Backend::Gl,
+                    _ => continue,
                 };
+                backends = backends.with(backend);
             }
             if !backends.is_empty() {
                 self.backends = backends;
@@ -104,9 +244,9 @@ pub struct GpuInfo {
     /// The adapter name, for example `NVIDIA GeForce RTX 5070 Laptop GPU`.
     pub name: String,
     /// The graphics API.
-    pub backend: wgpu::Backend,
+    pub backend: Backend,
     /// The kind of device.
-    pub device_type: wgpu::DeviceType,
+    pub kind: DeviceKind,
     /// The driver name and version, when known.
     pub driver: String,
 }
@@ -115,7 +255,7 @@ impl GpuInfo {
     /// Returns `true` for software adapters (rendering on the CPU).
     #[must_use]
     pub fn is_software(&self) -> bool {
-        self.device_type == wgpu::DeviceType::Cpu
+        self.kind == DeviceKind::Software
     }
 }
 
@@ -179,7 +319,7 @@ impl Gpu {
         }
         let options = options.with_env();
         let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-        descriptor.backends = options.backends;
+        descriptor.backends = options.backends.0;
         let instance = wgpu::Instance::new(descriptor);
         let adapter = pollster::block_on(find_adapter(&instance, options))?;
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
@@ -197,6 +337,9 @@ impl Gpu {
 
     /// A `Gpu` from `wgpu` objects made elsewhere (for example by a native window that
     /// needed an adapter for its surface).
+    // For the native window only: hidden, and outside the SemVer promise (`wgpu` changes
+    // its major version often). The same holds for the other hidden functions below.
+    #[doc(hidden)]
     #[must_use]
     pub fn from_wgpu(
         instance: wgpu::Instance,
@@ -213,8 +356,8 @@ impl Gpu {
             .join(" ");
         let info = GpuInfo {
             name: raw.name,
-            backend: raw.backend,
-            device_type: raw.device_type,
+            backend: Backend::from_wgpu(raw.backend),
+            kind: DeviceKind::from_wgpu(raw.device_type),
             driver,
         };
         Self {
@@ -243,6 +386,7 @@ impl Gpu {
 
     /// Marks this GPU as the one a native window draws with: its textures can be shown
     /// directly ([`RenderTarget::show`](crate::RenderTarget::show)). Called by the window.
+    #[doc(hidden)]
     pub fn set_presenting(&self) {
         if let Ok(mut presenting) = PRESENTING.lock() {
             *presenting = Some(self.device.clone());
@@ -259,6 +403,7 @@ impl Gpu {
     }
 
     /// The `wgpu` instance, for surfaces and advanced use.
+    #[doc(hidden)]
     #[must_use]
     pub fn instance(&self) -> &wgpu::Instance {
         &self.instance
@@ -271,18 +416,21 @@ impl Gpu {
     }
 
     /// The `wgpu` adapter, for advanced use (features, limits, formats).
+    #[doc(hidden)]
     #[must_use]
     pub fn adapter(&self) -> &wgpu::Adapter {
         &self.adapter
     }
 
     /// The `wgpu` device: creates buffers, textures, shaders and pipelines.
+    #[doc(hidden)]
     #[must_use]
     pub fn device(&self) -> &wgpu::Device {
         &self.device
     }
 
     /// The `wgpu` queue: submits command buffers and writes buffers and textures.
+    #[doc(hidden)]
     #[must_use]
     pub fn queue(&self) -> &wgpu::Queue {
         &self.queue
@@ -291,7 +439,7 @@ impl Gpu {
     /// The largest supported multisample count up to `wanted` (1, 2, 4, 8 or 16) for
     /// `format`, for anti-aliasing that works on every adapter.
     #[must_use]
-    pub fn sample_count(&self, format: wgpu::TextureFormat, wanted: u32) -> u32 {
+    pub(crate) fn sample_count(&self, format: wgpu::TextureFormat, wanted: u32) -> u32 {
         let features = self.adapter.get_texture_format_features(format);
         [16, 8, 4, 2]
             .into_iter()
@@ -348,12 +496,10 @@ mod tests {
         let options = GpuOptions::default();
         assert_eq!(options.power, Power::High);
         assert!(options.allow_software);
-        assert!(!options.backends.contains(wgpu::Backends::BROWSER_WEBGPU));
-        assert!(
-            options
-                .backends
-                .contains(wgpu::Backends::VULKAN | wgpu::Backends::GL)
-        );
+        assert!(!options.backends.0.contains(wgpu::Backends::BROWSER_WEBGPU));
+        assert!(options.backends.contains(Backend::Vulkan));
+        assert!(options.backends.contains(Backend::Gl));
+        assert!(!options.backends.contains(Backend::Other));
     }
 
     #[test]
@@ -364,7 +510,7 @@ mod tests {
         ]));
         assert_eq!(
             options.backends,
-            wgpu::Backends::VULKAN | wgpu::Backends::GL
+            Backends::from(Backend::Vulkan).with(Backend::Gl)
         );
         assert_eq!(options.power, Power::Low);
     }
@@ -384,12 +530,12 @@ mod tests {
     fn info_display() {
         let mut info = GpuInfo {
             name: "Test GPU".to_owned(),
-            backend: wgpu::Backend::Vulkan,
-            device_type: wgpu::DeviceType::DiscreteGpu,
+            backend: Backend::Vulkan,
+            kind: DeviceKind::Discrete,
             driver: String::new(),
         };
         assert_eq!(info.to_string(), "Test GPU (vulkan)");
-        info.device_type = wgpu::DeviceType::Cpu;
+        info.kind = DeviceKind::Software;
         assert!(info.is_software());
         assert_eq!(info.to_string(), "Test GPU (vulkan, software)");
     }

@@ -28,6 +28,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `vnce_game::path::Cell` is `GridPos` (also at the crate root), and the `vnce_gpu::math`
   module is gone: the math lives in `vnce_core::math`, and `vnce_gpu` re-exports
   `Camera3d`, `Mat4` and `Vec3`.
+- `wgpu` is no longer part of the API, so its new major versions come with minor vnce
+  releases: the `vnce_gpu::wgpu` re-export and `color::clear_color` are gone;
+  `GpuOptions::backends` is vnce's own `Backends` set of `Backend`s, and `GpuInfo` has
+  `backend: Backend` and `kind: DeviceKind` (was `device_type`); `Gpu::{instance,
+  adapter, device, queue, from_wgpu, set_presenting}` and `RenderTarget::{FORMAT,
+  texture, view}` are hidden, for the native window only, and `Gpu::sample_count` is
+  private. Your own `wgpu` render passes are no longer possible; `ShaderQuad` and
+  `MeshRenderer` stay.
 
 ## [0.6.0] - 2026-11-29
 

@@ -19,7 +19,6 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use vnce_core::{Position, Size};
-use vnce_gpu::wgpu;
 use vnce_raster::{Canvas, Rgba};
 use vnce_runtime::Driver;
 use vnce_term::input::{MouseButton, MouseEvent, MouseEventKind};
