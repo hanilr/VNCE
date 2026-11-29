@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-The road to a stable 1.0.0 (Phase 29): the public API was reviewed once so that it can
+## [1.0.0] - 2026-11-30
+
+The first stable release (Phase 29): the public API was reviewed once so that it can
 follow Semantic Versioning from 1.0.0 on.
 
 ### Added
@@ -624,7 +626,8 @@ follow Semantic Versioning from 1.0.0 on.
   hides the answers after it; an `ESC` inside a sequence cancels it, as in xterm.
 - The raster robustness tests build without the `png` feature.
 
-[Unreleased]: https://github.com/hanilr/VNCE/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/hanilr/VNCE/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/hanilr/VNCE/compare/v0.6.0...v1.0.0
 [0.6.0]: https://github.com/hanilr/VNCE/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/hanilr/VNCE/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/hanilr/VNCE/compare/v0.4.2...v0.5.0
