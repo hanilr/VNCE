@@ -1,8 +1,9 @@
 # Plan: Phase 23 — Assets and sounds
 
 **Date:** 2026-11-25
-**Status:** Planned, waiting for the user's approval to start (the user asked on
-2026-11-25 for support for adding assets and sounds to the library)
+**Status:** In progress since 2026-11-29 (the user asked on 2026-11-25 for support for
+adding assets and sounds to the library; the plan details below, step 1, were approved
+as a whole on 2026-11-29)
 
 ## Goal
 
@@ -51,3 +52,70 @@ developing without restarting.
   games.
 - Hot reload must not break a running game when a file is half written; a reload that
   fails keeps the old asset and reports the error.
+
+## Plan details (step 1, 2026-11-29)
+
+### What the code does today
+
+- `Canvas::from_png` / `Canvas::load_png` (`vnce-raster`, feature `png`) and
+  `Sound::decode` / `Sound::load` (`vnce-audio`, WAV, OGG with the `ogg` feature) load
+  one file by path or from bytes. `Sound` is already shared (`Arc<[f32]>`).
+- No example reads a file: every picture, level and sound is made in code.
+- `vnce-audio` decodes a sound fully before it plays; there is no streaming.
+
+### Decisions (approved on 2026-11-29)
+
+1. **A new crate `vnce-assets`** (`vnce_assets`), not a module of `vnce-game`: sounds
+   need `vnce-audio`, which `vnce-game` does not depend on. It depends on `vnce-raster`
+   and `miniz_oxide`, and on `vnce-audio` behind its feature `audio` (`ogg` forwards to
+   `vnce-audio/ogg`, `png` to `vnce-raster/png`, on by default). The facade gets a
+   feature `assets` (on by default, it is light); `audio` turns on `vnce-assets/audio`.
+2. **Names:** an asset's name is its path under the asset root with `/` between folders
+   (`hero`, `levels/1`). The extension may be left out: `image("hero")` finds
+   `hero.png` or `hero.qoi`, `sound("jump")` finds `jump.wav` or `jump.ogg`,
+   `text("levels/1")` finds `levels/1.txt`; an exact name always wins. Names with `..`,
+   a leading `/` or `\` are refused.
+3. **The store `Assets`:** `image`, `sound` (feature `audio`), `text` and `bytes` load
+   an asset once and give shared handles (`Arc<Canvas>`, `Sound`, `Arc<str>`,
+   `Arc<[u8]>`); `names` lists what the source has. `AssetError` names the asset, the
+   file it came from and the reason (not found, cannot read, cannot decode, not UTF-8,
+   broken pack).
+4. **Sources:** a folder (`Assets::folder`), a pack file (`Assets::open_pack`, read into
+   memory) and a pack in the binary (`vnce_assets::embed!()`, no copy). A game does not
+   change its code between them: `Assets::discover("assets")` takes `VNCE_ASSETS` (a
+   folder or a pack) if it is set, then the folder or `assets.pack` in the working
+   directory, then next to the executable.
+5. **The pack format** (version 1, little-endian): the magic `VNCEPAK\0`, a version, the
+   number of entries, an index (name, offset, stored size, size, CRC-32, whether the
+   data is deflated) and the data. `PackWriter` deflates each file with `miniz_oxide`
+   and keeps the deflated data only when it is smaller (PNG, OGG and QOI rarely shrink);
+   reading checks the CRC-32. Writing a pack: `PackWriter`, `vnce_assets::build`
+   (`embed_dir` for a `build.rs`, which also tells Cargo to rebuild when a file changes)
+   and the example `pack` (`cargo run --example pack -- assets assets.pack`).
+6. **Hot reload by polling** (no `notify`): `Assets::reload_changed` compares the
+   modification times of the files loaded from a folder (at most every 250 ms, on by
+   default in debug builds, `set_hot_reload` to change it) and reloads the changed ones;
+   it returns the names reloaded and the errors. A file that fails to load (for example
+   one half written) keeps the old asset; it is tried again when it changes again.
+7. **QOI images** in `vnce-raster` without a dependency: `Canvas::from_qoi` and
+   `Canvas::to_qoi`, always available. JPEG is left out (it needs a decoder crate).
+8. **Sound:** WAV and OGG come from the store by name and play with the existing mixer
+   and its volume groups. Music is decoded fully, like today; streaming is left for
+   later.
+9. **Examples:** a new example `assets` with its own `assets/` folder (a picture, a
+   sound, a text) shows the store and hot reload; one showcase game moves a level or its
+   text onto the store, so the showcases cover the new crate.
+
+### Steps in detail
+
+1. This plan (one commit).
+2. `vnce-assets`: names, the folder source, `Assets` with images (PNG), text and bytes,
+   `AssetError`; the facade feature; the NOTICE / LICENSE copies; tests.
+3. The pack: format, `PackWriter`, `Assets::open_pack` / `from_pack`, `embed!`,
+   `build::embed_dir`, `Assets::discover`, the example `pack`; tests (round trip,
+   broken packs, CRC errors).
+4. Hot reload: `reload_changed`, `set_hot_reload`; tests with a temporary folder.
+5. QOI in `vnce-raster`; sounds in the store (feature `audio`); the example `assets`;
+   a showcase on the store.
+6. Docs: README, ARCHITECTURE, a shipping section (assets in a release), changelog,
+   closing this plan.
