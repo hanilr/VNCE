@@ -11,12 +11,12 @@ terminal, rendered on the **CPU** or the **GPU**.
 
 It is part of the **Variation** ecosystem.
 
-> **Status:** early development, version 0.3 (Phase 21: core types, terminal layer, game
+> **Status:** early development, version 0.3 (Phase 22: core types, terminal layer, game
 > loop, pixel graphics, terminal graphics protocols, GPU rendering with light and fog,
 > widgets, game building blocks, audio, a tutorial, an optimization pass, the showcase
 > games Relay, Isle and Glide, a native window backend, a game toolkit with math, tweens,
-> particles and path finding, gamepads with window control, and a second optimization
-> pass). The API is not stable yet.
+> particles and path finding, gamepads with window control, a second optimization pass,
+> and text in every language). The API is not stable yet.
 
 ## Usage
 

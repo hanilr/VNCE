@@ -2288,7 +2288,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vnce"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "vnce-audio",
  "vnce-core",
@@ -2303,7 +2303,7 @@ dependencies = [
 
 [[package]]
 name = "vnce-audio"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "cpal",
  "lewton",
@@ -2311,7 +2311,7 @@ dependencies = [
 
 [[package]]
 name = "vnce-core"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "unicode-segmentation",
  "unicode-width",
@@ -2319,7 +2319,7 @@ dependencies = [
 
 [[package]]
 name = "vnce-game"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "vnce-core",
  "vnce-raster",
@@ -2329,7 +2329,7 @@ dependencies = [
 
 [[package]]
 name = "vnce-gpu"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "bytemuck",
  "pollster",
@@ -2341,7 +2341,7 @@ dependencies = [
 
 [[package]]
 name = "vnce-raster"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "ab_glyph_rasterizer",
  "miniz_oxide 0.8.9",
@@ -2353,7 +2353,7 @@ dependencies = [
 
 [[package]]
 name = "vnce-runtime"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "vnce-core",
  "vnce-term",
@@ -2361,7 +2361,7 @@ dependencies = [
 
 [[package]]
 name = "vnce-term"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "crossterm",
  "rustix 1.1.6",
@@ -2374,7 +2374,7 @@ dependencies = [
 
 [[package]]
 name = "vnce-ui"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "unicode-segmentation",
  "unicode-width",
@@ -2384,7 +2384,7 @@ dependencies = [
 
 [[package]]
 name = "vnce-window"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "bytemuck",
  "fontdb",
