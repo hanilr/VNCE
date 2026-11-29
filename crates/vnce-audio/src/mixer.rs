@@ -350,19 +350,7 @@ impl Voice {
         if self.finished() || frames == 0 {
             return (0.0, 0.0);
         }
-        let index = self.position as usize;
-        let fraction = (self.position - index as f64) as f32;
-        let (l0, r0) = self.sound.frame(index);
-        let next = if index + 1 < frames {
-            index + 1
-        } else if self.looping {
-            0
-        } else {
-            usize::MAX
-        };
-        let (l1, r1) = self.sound.frame(next);
-        let left = l0 + (l1 - l0) * fraction;
-        let right = r0 + (r1 - r0) * fraction;
+        let (left, right) = interpolate(&self.sound, self.position, self.looping);
 
         // Move the level towards its target.
         if self.level < self.target {
@@ -407,19 +395,7 @@ impl Voice {
                 *sum_right += 0.0;
                 continue;
             }
-            let index = self.position as usize;
-            let fraction = (self.position - index as f64) as f32;
-            let (l0, r0) = sound.frame(index);
-            let next = if index + 1 < frames {
-                index + 1
-            } else if self.looping {
-                0
-            } else {
-                usize::MAX
-            };
-            let (l1, r1) = sound.frame(next);
-            let left = l0 + (l1 - l0) * fraction;
-            let right = r0 + (r1 - r0) * fraction;
+            let (left, right) = interpolate(sound, self.position, self.looping);
             // Move the level towards its target.
             if self.level < self.target {
                 self.level = (self.level + self.ramp).min(self.target);
@@ -443,6 +419,56 @@ impl Voice {
     fn finished(&self) -> bool {
         self.position.is_infinite() || (self.stopping && self.level <= 0.0)
     }
+}
+
+/// The sound at a position between frames, on a cubic (Catmull-Rom) curve through the four
+/// frames around it: smoother than a straight line, so speed changes and conversions add
+/// less distortion. Exactly the frame at whole positions (speed 1 at the sound's rate).
+/// Looping sounds continue at their start; others are silent outside.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
+    reason = "positions are non-negative frame indices of a sound"
+)]
+fn interpolate(sound: &Sound, position: f64, looping: bool) -> (f32, f32) {
+    let index = position as usize;
+    let fraction = (position - index as f64) as f32;
+    if fraction == 0.0 {
+        return sound.frame(index);
+    }
+    let curve = |y0: f32, y1: f32, y2: f32, y3: f32| {
+        let c1 = 0.5 * (y2 - y0);
+        let c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
+        let c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+        ((c3 * fraction + c2) * fraction + c1) * fraction + y1
+    };
+    let frames = sound.frames();
+    // Away from the ends, the four frames are read straight from the samples.
+    if index >= 1 && index + 2 < frames {
+        let samples = sound.samples();
+        if sound.channels() == 1 {
+            if let [y0, y1, y2, y3] = samples[index - 1..index + 3] {
+                let value = curve(y0, y1, y2, y3);
+                return (value, value);
+            }
+        } else if let [l0, r0, l1, r1, l2, r2, l3, r3] = samples[2 * index - 2..2 * index + 6] {
+            return (curve(l0, l1, l2, l3), curve(r0, r1, r2, r3));
+        }
+    }
+    let at = |offset: isize| {
+        let i = index as isize + offset;
+        if looping {
+            sound.frame(i.rem_euclid(frames as isize) as usize)
+        } else if i < 0 {
+            (0.0, 0.0)
+        } else {
+            sound.frame(i as usize)
+        }
+    };
+    let (a, b, c, d) = (at(-1), at(0), at(1), at(2));
+    (curve(a.0, b.0, c.0, d.0), curve(a.1, b.1, c.1, d.1))
 }
 
 /// Keeps samples in `-1.0..=1.0` without hard clipping: unchanged up to 0.8, then a smooth
@@ -587,14 +613,15 @@ mod tests {
 
     #[test]
     fn speed_resamples_with_interpolation() {
-        // A sound at half the output rate plays every frame twice (interpolated).
+        // A sound at half the output rate plays every frame twice (on a cubic curve, which
+        // overshoots a little after the peak).
         let mut mixer = Mixer::new(20);
         mixer.play(
             &Sound::mono(10, vec![0.0, 1.0, 0.0]),
             PlayOptions::default(),
         );
         let left: Vec<f32> = render(&mut mixer, 7).iter().map(|f| f.0).collect();
-        let expected = [0.0, 0.5, 1.0, 0.5, 0.0, 0.0, 0.0];
+        let expected = [0.0, 0.5625, 1.0, 0.5625, 0.0, -0.0625, 0.0];
         for (a, b) in left.iter().zip(expected) {
             assert!(close(*a, limit(b)), "{left:?}");
         }

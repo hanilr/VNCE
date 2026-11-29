@@ -2,7 +2,8 @@
 //!
 //! Sound for games in the terminal:
 //!
-//! - [`Sound`]: decoded audio, from WAV files (and OGG Vorbis with the `ogg` feature).
+//! - [`Sound`]: decoded audio, from WAV files (and OGG Vorbis with the `ogg` feature),
+//!   converted to other sample rates with a windowed sinc ([`Sound::resampled`]).
 //! - [`Mixer`]: mixes many sounds with volume, pan, speed, looping, fades, groups and a
 //!   soft limiter. It works without a device, for tests or to render offline.
 //! - [`Synth`], [`Preset`] and [`Melody`]: sound effects and tunes generated in code, no
@@ -17,6 +18,7 @@ pub mod mixer;
 mod ogg;
 #[cfg(feature = "output")]
 pub mod output;
+mod resample;
 pub mod sound;
 pub mod synth;
 mod wav;

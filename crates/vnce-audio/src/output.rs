@@ -1,9 +1,8 @@
 //! Playing sounds on the default audio device: [`Audio`] and [`Voice`].
 
 use std::fmt;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc;
+use std::sync::{Arc, Mutex, Weak, mpsc};
 use std::time::Duration;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -15,6 +14,17 @@ use crate::sound::Sound;
 /// Preferred device buffer in frames (about 11 ms at 44.1 kHz): low latency where the
 /// device allows it.
 const BUFFER_FRAMES: u32 = 512;
+
+/// At most this many sounds converted to the device's rate are kept (the oldest goes
+/// first); copies of sounds that no longer exist are dropped before.
+const PREPARED: usize = 64;
+
+/// A sound converted to the device's rate, kept while the original exists.
+struct Prepared {
+    original: Weak<[f32]>,
+    looping: bool,
+    converted: Sound,
+}
 
 /// Requests from the game to the audio thread.
 enum Command {
@@ -83,6 +93,8 @@ pub struct Audio {
     sample_rate: u32,
     channels: u16,
     device: String,
+    /// Sounds converted to the device's rate, so each is converted once.
+    prepared: Mutex<Vec<Prepared>>,
 }
 
 impl fmt::Debug for Audio {
@@ -143,6 +155,7 @@ impl Audio {
             sample_rate: config.sample_rate,
             channels: config.channels,
             device: name,
+            prepared: Mutex::new(Vec::new()),
         })
     }
 
@@ -175,14 +188,58 @@ impl Audio {
     }
 
     /// Plays a sound with options (volume, pan, speed, looping, group, fade in).
+    ///
+    /// A sound at another sample rate than the device's is converted first (see
+    /// [`Audio::prepare`]), on the calling thread, at its first play.
     pub fn play_with(&self, sound: &Sound, options: PlayOptions) -> Voice {
         let id = VoiceId(self.next_id.fetch_add(1, Ordering::Relaxed));
-        self.send(Command::Play(id, sound.clone(), options));
+        let sound = self.prepare(sound, options.looping);
+        self.send(Command::Play(id, sound, options));
         Voice {
             id,
             commands: self.commands.clone(),
             playing: Arc::clone(&self.playing),
         }
+    }
+
+    /// The sound converted to the device's sample rate with [`Sound::resampled`], as
+    /// [`Audio::play`] plays it. The result is kept while `sound` (or a clone of it)
+    /// exists, so a sound is converted only once; sounds already at the device's rate are
+    /// returned as they are.
+    ///
+    /// Converting takes about 0.1 s per minute of stereo sound. Call it while a game
+    /// loads, for long music, so the first play does not wait; `looping` as the sound will
+    /// be played.
+    #[must_use]
+    pub fn prepare(&self, sound: &Sound, looping: bool) -> Sound {
+        if sound.sample_rate() == self.sample_rate {
+            return sound.clone();
+        }
+        let mut prepared = self
+            .prepared
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let original = sound.shared();
+        let found = prepared.iter().find(|p| {
+            p.looping == looping
+                && p.original
+                    .upgrade()
+                    .is_some_and(|o| Arc::ptr_eq(&o, original))
+        });
+        if let Some(found) = found {
+            return found.converted.clone();
+        }
+        let converted = sound.resampled(self.sample_rate, looping);
+        prepared.retain(|p| p.original.strong_count() > 0);
+        if prepared.len() >= PREPARED {
+            prepared.remove(0);
+        }
+        prepared.push(Prepared {
+            original: Arc::downgrade(original),
+            looping,
+            converted: converted.clone(),
+        });
+        converted
     }
 
     /// Stops every sound, fading out over `fade`.
