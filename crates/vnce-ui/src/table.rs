@@ -43,6 +43,7 @@ pub struct Table<'a> {
     style: Style,
     header_style: Style,
     highlight_style: Style,
+    hover_style: Style,
     highlight_symbol: Cow<'a, str>,
     block: Option<Block<'a>>,
 }
@@ -66,6 +67,7 @@ impl<'a> Table<'a> {
             style: Style::new(),
             header_style: Style::new().bold(),
             highlight_style: Style::new().reverse(),
+            hover_style: Style::new(),
             highlight_symbol: Cow::Borrowed(""),
             block: None,
         }
@@ -115,6 +117,14 @@ impl<'a> Table<'a> {
     #[must_use]
     pub fn highlight_style(mut self, style: Style) -> Self {
         self.highlight_style = style;
+        self
+    }
+
+    /// Sets the style patch of the row under the mouse (`TableState::hover`) when it is
+    /// not the selected row (no change by default).
+    #[must_use]
+    pub fn hover_style(mut self, style: Style) -> Self {
+        self.hover_style = style;
         self
     }
 
@@ -262,6 +272,8 @@ impl StatefulWidget for Table<'_> {
                     Rect::new(rows.left(), y, rows.width, 1),
                     self.highlight_style,
                 );
+            } else if state.hovered() == Some(index) {
+                buffer.set_style(Rect::new(rows.left(), y, rows.width, 1), self.hover_style);
             }
         }
     }

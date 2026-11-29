@@ -26,8 +26,10 @@ use crate::text::{Line, put_str};
 pub struct Tabs<'a> {
     titles: Vec<Line<'a>>,
     selected: usize,
+    hovered: Option<usize>,
     style: Style,
     highlight_style: Style,
+    hover_style: Style,
     divider: Cow<'a, str>,
     padding: u16,
     block: Option<Block<'a>>,
@@ -43,8 +45,10 @@ impl<'a> Tabs<'a> {
         Self {
             titles: titles.into_iter().map(Into::into).collect(),
             selected: 0,
+            hovered: None,
             style: Style::new(),
             highlight_style: Style::new().reverse(),
+            hover_style: Style::new(),
             divider: Cow::Borrowed("│"),
             padding: 1,
             block: None,
@@ -55,6 +59,21 @@ impl<'a> Tabs<'a> {
     #[must_use]
     pub fn select(mut self, index: usize) -> Self {
         self.selected = index;
+        self
+    }
+
+    /// The tab under the mouse (`None` when the mouse is elsewhere), usually from
+    /// [`Tabs::tab_at`]; drawn with the hover style unless it is selected.
+    #[must_use]
+    pub fn hover(mut self, index: Option<usize>) -> Self {
+        self.hovered = index;
+        self
+    }
+
+    /// Sets the style patch of the tab under the mouse (no change by default).
+    #[must_use]
+    pub fn hover_style(mut self, style: Style) -> Self {
+        self.hover_style = style;
         self
     }
 
@@ -180,6 +199,8 @@ impl Widget for Tabs<'_> {
             }
             if index == self.selected {
                 buffer.set_style(span, self.highlight_style);
+            } else if self.hovered == Some(index) {
+                buffer.set_style(span, self.hover_style);
             }
         }
     }
@@ -209,6 +230,26 @@ mod tests {
             .collect();
         assert_eq!(reversed, [4, 5, 6, 7]);
         assert_eq!(tabs.len(), 3);
+    }
+
+    #[test]
+    fn the_tab_under_the_mouse() {
+        let tabs = Tabs::new(["A", "B", "C"])
+            .select(0)
+            .hover(Some(2))
+            .hover_style(Style::new().underline());
+        let mut buffer = Buffer::empty(Size::new(12, 1));
+        tabs.render(Rect::new(0, 0, 12, 1), &mut buffer);
+        let underlined = |x| {
+            buffer
+                .cell(x, 0)
+                .expect("cell")
+                .style()
+                .add_modifiers
+                .contains(Modifiers::UNDERLINE)
+        };
+        // " A │ B │ C ": C is at 9.
+        assert!(underlined(9) && !underlined(5) && !underlined(1));
     }
 
     #[test]

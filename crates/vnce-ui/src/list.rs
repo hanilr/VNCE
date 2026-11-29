@@ -9,11 +9,13 @@ use crate::paragraph::{grapheme_width, truncate};
 use crate::text::{Line, visible_graphemes};
 use crate::{StatefulWidget, Widget as _};
 
-/// The selected row and the scroll position of a [`List`], kept between frames.
+/// The selected row, the row under the mouse and the scroll position of a [`List`], kept
+/// between frames.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct ListState {
     selected: Option<usize>,
     offset: usize,
+    hovered: Option<usize>,
 }
 
 impl ListState {
@@ -23,6 +25,31 @@ impl ListState {
         Self {
             selected,
             offset: 0,
+            hovered: None,
+        }
+    }
+
+    /// The row under the mouse, drawn with the list's hover style.
+    #[must_use]
+    pub fn hovered(&self) -> Option<usize> {
+        self.hovered
+    }
+
+    /// Sets the row under the mouse (`None` when the mouse is elsewhere), usually from
+    /// [`List::item_at`] or `Table::row_at` every update.
+    pub fn hover(&mut self, row: Option<usize>) {
+        self.hovered = row;
+    }
+
+    /// Moves the selection by `steps` rows (positive is down) in a list of `len` rows,
+    /// stopping at the ends: for the mouse wheel (`InputState::scroll`).
+    pub fn scroll_selection(&mut self, steps: i32, len: usize) {
+        for _ in 0..steps.unsigned_abs() {
+            if steps > 0 {
+                self.select_next(len, false);
+            } else {
+                self.select_previous(len, false);
+            }
         }
     }
 
@@ -113,6 +140,7 @@ pub struct List<'a> {
     items: Vec<Line<'a>>,
     style: Style,
     highlight_style: Style,
+    hover_style: Style,
     highlight_symbol: Cow<'a, str>,
     block: Option<Block<'a>>,
 }
@@ -128,6 +156,7 @@ impl<'a> List<'a> {
             items: items.into_iter().map(Into::into).collect(),
             style: Style::new(),
             highlight_style: Style::new().reverse(),
+            hover_style: Style::new(),
             highlight_symbol: Cow::Borrowed(""),
             block: None,
         }
@@ -156,6 +185,14 @@ impl<'a> List<'a> {
     #[must_use]
     pub fn highlight_style(mut self, style: Style) -> Self {
         self.highlight_style = style;
+        self
+    }
+
+    /// Sets the style patch of the row under the mouse ([`ListState::hover`]) when it is
+    /// not the selected row (no change by default).
+    #[must_use]
+    pub fn hover_style(mut self, style: Style) -> Self {
+        self.hover_style = style;
         self
     }
 
@@ -270,6 +307,8 @@ impl StatefulWidget for List<'_> {
                     Rect::new(area.left(), y, area.width, 1),
                     self.highlight_style,
                 );
+            } else if state.hovered == Some(index) {
+                buffer.set_style(Rect::new(area.left(), y, area.width, 1), self.hover_style);
             }
         }
     }
@@ -286,6 +325,40 @@ mod tests {
         let mut buffer = Buffer::empty(Size::new(width, height));
         StatefulWidget::render(list, Rect::new(0, 0, width, height), &mut buffer, state);
         rows(&buffer)
+    }
+
+    #[test]
+    fn the_row_under_the_mouse_and_the_wheel() {
+        let list = List::new(["a", "b", "c", "d"])
+            .highlight_style(Style::new().bold())
+            .hover_style(Style::new().underline());
+        let mut state = ListState::with_selected(Some(0));
+        state.hover(Some(2));
+        let mut buffer = Buffer::empty(Size::new(4, 4));
+        StatefulWidget::render(&list, Rect::new(0, 0, 4, 4), &mut buffer, &mut state);
+        let modifiers = |y| buffer.cell(0, y).expect("cell").style().add_modifiers;
+        assert!(modifiers(0).contains(Modifiers::BOLD));
+        assert!(modifiers(2).contains(Modifiers::UNDERLINE));
+        assert!(!modifiers(1).contains(Modifiers::UNDERLINE));
+        assert_eq!(state.hovered(), Some(2));
+        // The selected row keeps its own style when it is hovered.
+        state.hover(Some(0));
+        StatefulWidget::render(&list, Rect::new(0, 0, 4, 4), &mut buffer, &mut state);
+        assert!(
+            !buffer
+                .cell(0, 0)
+                .expect("cell")
+                .style()
+                .add_modifiers
+                .contains(Modifiers::UNDERLINE)
+        );
+        // The wheel moves the selection and stops at the ends.
+        state.scroll_selection(2, 4);
+        assert_eq!(state.selected(), Some(2));
+        state.scroll_selection(5, 4);
+        assert_eq!(state.selected(), Some(3));
+        state.scroll_selection(-9, 4);
+        assert_eq!(state.selected(), Some(0));
     }
 
     #[test]

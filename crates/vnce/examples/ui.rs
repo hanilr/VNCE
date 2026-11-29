@@ -1,7 +1,10 @@
 //! A dashboard built with the widgets of `vnce_ui`: a menu, gauges, a live pixel chart,
 //! wrapped scrolling text, a popup and an FPS overlay. Two more pages, picked with the
 //! menu or the tabs, show the controls (a text field, a slider, a checkbox, a button) and
-//! a table; everything also works with the mouse.
+//! a table; everything also works with the mouse: rows and tabs light up under it, the
+//! wheel moves the menu, the table and the slider, the slider's thumb can be dragged, a
+//! double click opens a score, and the cursor changes its shape over what it points at
+//! (in a window, and in terminals that know OSC 22).
 //!
 //! Run with:
 //!
@@ -31,7 +34,7 @@ use vnce::vnce_core::{Buffer, Color, Rect, Style};
 use vnce::vnce_raster::{Canvas, PixelMode, RenderOptions, Rgba};
 use vnce::vnce_runtime::{Context, Game, RunConfig};
 use vnce::vnce_term::input::MouseButton;
-use vnce::vnce_term::{Event, Frame, KeyCode, KeyEventKind};
+use vnce::vnce_term::{CursorIcon, Event, Frame, KeyCode, KeyEventKind};
 use vnce::vnce_ui::{
     Alignment, Block, BorderType, Button, Checkbox, Clear, Constraint, FpsOverlay, Gauge, Layout,
     Line, List, ListState, Padding, Paragraph, Slider, Span, StatefulWidget, Table, TableState,
@@ -98,6 +101,10 @@ struct Areas {
     scores: Rect,
 }
 
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches of a demo"
+)]
 struct Demo {
     menu: ListState,
     popup: bool,
@@ -118,6 +125,15 @@ struct Demo {
     saved: Option<String>,
     scores: TableState,
     areas: Areas,
+    /// The tab under the mouse.
+    tab_hover: Option<usize>,
+    /// Whether the slider's thumb is being dragged (it follows the mouse outside the
+    /// slider too, until the button is released).
+    dragging_volume: bool,
+    /// The cursor shape asked for last.
+    cursor: CursorIcon,
+    /// The score opened with a double click, shown on the help line.
+    opened: Option<usize>,
 }
 
 impl Demo {
@@ -139,6 +155,10 @@ impl Demo {
             saved: None,
             scores: TableState::with_selected(Some(0)),
             areas: Areas::default(),
+            tab_hover: None,
+            dragging_volume: false,
+            cursor: CursorIcon::Default,
+            opened: None,
         }
     }
 
@@ -192,7 +212,8 @@ impl Demo {
         }
     }
 
-    /// Clicks and drags: tabs, menu rows, the controls and table rows.
+    /// Clicks and drags: tabs, menu rows, the controls and table rows; hovering, the
+    /// wheel, double clicks and the cursor's shape.
     fn mouse(&mut self, ctx: &mut Context) {
         let input = ctx.input();
         let Some(at) = input.mouse_position() else {
@@ -201,15 +222,52 @@ impl Demo {
         let pressed = input.was_mouse_pressed(MouseButton::Left);
         let held = input.is_mouse_down(MouseButton::Left);
         let areas = self.areas;
-        if held && self.page == 1 && self.focus == Focus::Volume && areas.volume.contains(at) {
-            // Dragging the thumb.
+        let controls = self.page == 1;
+        let scores = self.page == 2;
+
+        // What is under the mouse lights up.
+        self.menu.hover(menu().item_at(areas.menu, &self.menu, at));
+        self.tab_hover = tabs(self.page).tab_at(areas.tabs, at);
+        let score = scores_table().row_at(areas.scores, &self.scores, at);
+        self.scores.hover(score.filter(|_| scores));
+
+        // The wheel moves what it is over.
+        let (_, wheel) = input.scroll();
+        if wheel != 0 && !self.popup {
+            if areas.menu.contains(at) {
+                self.menu.scroll_selection(wheel, MENU.len());
+            } else if scores && areas.scores.contains(at) {
+                self.focus = Focus::Scores;
+                self.scores.scroll_selection(wheel, SCORES.len());
+            } else if controls && areas.volume.contains(at) {
+                self.focus = Focus::Volume;
+                self.change_volume(-5.0 * f64::from(wheel));
+            }
+        }
+
+        // The slider's thumb follows the mouse while it is dragged.
+        if !held {
+            self.dragging_volume = false;
+        }
+        if self.dragging_volume {
             self.volume = volume_slider(self.volume).value_at(areas.volume, at.x);
         }
+
+        // A double click on a score opens it.
+        if scores && input.was_double_clicked(MouseButton::Left) && score.is_some() {
+            self.opened = score;
+        }
+
+        self.set_cursor(ctx, at);
         if !pressed || self.popup {
             return;
         }
-        let row = self.page == 2;
-        let controls = self.page == 1;
+        let input = ctx.input();
+        if input.click_count(MouseButton::Left) > 1 {
+            // The second click of a double click changes nothing else.
+            return;
+        }
+        let row = scores;
         if let Some(page) = tabs(self.page).tab_at(areas.tabs, at) {
             self.show_page(page);
         } else if let Some(item) = menu().item_at(areas.menu, &self.menu, at) {
@@ -220,6 +278,7 @@ impl Demo {
             self.focus = Focus::Name;
         } else if controls && areas.volume.contains(at) {
             self.focus = Focus::Volume;
+            self.dragging_volume = true;
             self.volume = volume_slider(self.volume).value_at(areas.volume, at.x);
         } else if controls && areas.sound.contains(at) {
             self.focus = Focus::Sound;
@@ -234,6 +293,41 @@ impl Demo {
             }
         }
     }
+}
+
+impl Demo {
+    /// Asks for the cursor shape that fits what the mouse points at (only when it
+    /// changes).
+    fn set_cursor(&mut self, ctx: &Context, at: vnce::vnce_core::Position) {
+        let areas = self.areas;
+        let controls = self.page == 1 && !self.popup;
+        let icon = if self.dragging_volume {
+            CursorIcon::Grabbing
+        } else if controls && areas.name.contains(at) {
+            CursorIcon::Text
+        } else if controls && areas.volume.contains(at) {
+            CursorIcon::Grab
+        } else if self.popup {
+            CursorIcon::Default
+        } else if self.menu.hovered().is_some()
+            || self.tab_hover.is_some()
+            || self.scores.hovered().is_some()
+            || (controls && (areas.sound.contains(at) || Button::contains(areas.save, at)))
+        {
+            CursorIcon::Pointer
+        } else {
+            CursorIcon::Default
+        };
+        if icon != self.cursor {
+            self.cursor = icon;
+            ctx.set_cursor_icon(icon);
+        }
+    }
+}
+
+/// The style of a row or tab under the mouse.
+fn hover_style() -> Style {
+    Style::new().bg(Color::rgb(55, 55, 80))
 }
 
 fn menu() -> List<'static> {
@@ -373,7 +467,15 @@ impl Game for Demo {
                 .bg(Color::rgb(170, 150, 240)),
         )
         .render(title, buffer);
-        let help_text = if self.focus == Focus::Name {
+        let opened = self.opened.filter(|_| self.page == 2).map(|row| {
+            format!(
+                " Opened {}'s game of {} (double click)",
+                SCORES[row][0], SCORES[row][2]
+            )
+        });
+        let help_text = if let Some(opened) = &opened {
+            opened.as_str()
+        } else if self.focus == Focus::Name {
             " Typing the name · Esc / Enter / Tab: leave the field"
         } else {
             " ↑↓: menu · Enter: choose · Tab: next control · P: popup · F: FPS · Esc / Q: quit"
@@ -385,12 +487,17 @@ impl Game for Demo {
         let [menu_area, main] = Layout::horizontal([Constraint::Length(24), Constraint::Fill(1)])
             .spacing(1)
             .areas(body);
-        menu().render(menu_area, buffer, &mut self.menu);
+        menu()
+            .hover_style(hover_style())
+            .render(menu_area, buffer, &mut self.menu);
         self.areas.menu = menu_area;
 
         let [tabs_area, main] =
             Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(main);
-        tabs(self.page).render(tabs_area, buffer);
+        tabs(self.page)
+            .hover(self.tab_hover)
+            .hover_style(hover_style())
+            .render(tabs_area, buffer);
         self.areas.tabs = tabs_area;
 
         let mut chart = Rect::default();
@@ -404,6 +511,7 @@ impl Game for Demo {
                 };
                 scores_table()
                     .highlight_style(highlight)
+                    .hover_style(hover_style())
                     .render(main, buffer, &mut self.scores);
                 self.areas.scores = main;
             }
@@ -661,7 +769,20 @@ mod tests {
         click(&mut driver, 1000, 25 + 26, 1);
         // The third score row: the table starts in row 2 (border, header, rows).
         click(&mut driver, 1200, 30, 6);
-        press(&mut driver, 1500, KeyCode::Char('q'));
+        // A double click on the fifth row opens it.
+        click(&mut driver, 1400, 30, 8);
+        click(&mut driver, 1500, 30, 8);
+        // The wheel over the menu moves its selection down one row.
+        driver.push_event(
+            Duration::from_millis(1700),
+            Event::Mouse(MouseEvent::new(
+                MouseEventKind::ScrollDown,
+                3,
+                4,
+                KeyModifiers::NONE,
+            )),
+        );
+        press(&mut driver, 1900, KeyCode::Char('q'));
         run_with(&mut demo, RunConfig::default(), terminal, driver).expect("the demo runs");
 
         assert_eq!(demo.name.text(), "Player!", "'q' was typed and erased");
@@ -670,6 +791,8 @@ mod tests {
         assert!(demo.saved.as_deref().is_some_and(|s| s.contains("Player!")));
         assert_eq!(demo.page, 2, "the scores tab was clicked");
         assert_eq!(demo.focus, Focus::Scores);
-        assert_eq!(demo.scores.selected(), Some(2));
+        assert_eq!(demo.scores.selected(), Some(4));
+        assert_eq!(demo.opened, Some(4), "the fifth row was double-clicked");
+        assert_eq!(demo.menu.selected(), Some(3), "the wheel moved the menu");
     }
 }
