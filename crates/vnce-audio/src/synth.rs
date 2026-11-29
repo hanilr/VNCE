@@ -6,6 +6,7 @@ use crate::sound::Sound;
 
 /// The shape of the sound wave.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum Wave {
     /// Hollow, "8-bit" (the width is set by [`Synth::duty`]).
     #[default]
@@ -102,6 +103,7 @@ impl Default for Synth {
 
 /// Ready-made sound effects for [`Synth::preset`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Preset {
     /// A rising "boing".
     Jump,

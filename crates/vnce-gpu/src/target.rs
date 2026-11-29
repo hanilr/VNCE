@@ -10,6 +10,7 @@ use crate::{Gpu, GpuError, color};
 
 /// How [`RenderTarget::read_into`] reads the image back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum Readback {
     /// Waits for the GPU and returns the frame just rendered. Simple and without latency;
     /// the CPU waits while the GPU renders and copies.

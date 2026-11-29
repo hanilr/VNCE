@@ -35,6 +35,7 @@ pub enum Binding {
 
 /// A direction of the mouse wheel (see [`Binding::Wheel`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Wheel {
     /// Away from the player (scrolling up).
     Up,

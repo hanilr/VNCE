@@ -168,6 +168,8 @@ fn measure(
             vnce::vnce_raster::protocol::iterm2::encode(image, area.width, area.height, &mut out)
                 .ok()?;
         }
+        // Protocols added later are not measured here.
+        _ => return None,
     }
     Some((start.elapsed(), out.len()))
 }

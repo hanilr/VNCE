@@ -187,6 +187,7 @@ pub(crate) fn blend_span(pixels: &mut [Rgba], color: Rgba, mode: BlendMode) {
 
 /// How a drawn pixel is combined with the pixel already on the canvas.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum BlendMode {
     /// The drawn pixel replaces the canvas pixel, including its alpha.
     Replace,

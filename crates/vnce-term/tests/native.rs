@@ -77,6 +77,7 @@ impl Backend for Window {
                 ImageView::External { area, image } => seen
                     .external
                     .push((area, *image.handle().downcast_ref::<u32>().unwrap())),
+                _ => panic!("an image kind this test does not know"),
             }
         }
         assert_eq!(frame.cell_pixels, (8, 16));

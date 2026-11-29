@@ -612,6 +612,7 @@ fn offset(width: u32, x: u32, y: u32) -> usize {
 
 /// How [`Canvas::scaled_with`] trades speed for exactness.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum ScaleQuality {
     /// Two passes (horizontal, then vertical) on several threads for large images. A
     /// channel can differ by one from [`ScaleQuality::Exact`], because sums are added in a

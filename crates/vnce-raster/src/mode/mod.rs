@@ -13,6 +13,7 @@ use crate::color::{BlendMode, Rgba};
 
 /// How pixels are mapped to terminal cells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum PixelMode {
     /// 1×2 pixels per cell with `▀`; every pixel keeps its own color. Works everywhere.
     HalfBlock,
@@ -225,6 +226,7 @@ impl std::error::Error for ParsePixelModeError {}
 
 /// Speed / quality trade-off of the two-color modes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum Quality {
     /// Fast clustering for 2×4 cells (octant, braille); exact for smaller cells.
     #[default]

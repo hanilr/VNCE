@@ -941,7 +941,7 @@ impl Scene<Shared> for Settings {
             format!("Effects  {}", bar(shared.effects_volume)),
             match ctx.fps_limit() {
                 FpsLimit::Fixed(rate) => format!("Frames   ◀ {rate} fps ▶"),
-                FpsLimit::Unlimited => "Frames   ◀ unlimited ▶".to_owned(),
+                other => format!("Frames   ◀ {other} ▶"),
             },
             format!("Display  ◀ {} ▶", ctx.graphics_mode()),
             "Controls ▸".to_owned(),

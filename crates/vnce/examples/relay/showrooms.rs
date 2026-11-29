@@ -135,7 +135,7 @@ impl Scene<Shared> for Prism {
         if input.was_pressed(KeyCode::Char('c')) {
             self.quality = match self.quality {
                 Quality::Fast => Quality::Exact,
-                Quality::Exact => Quality::Fast,
+                _ => Quality::Fast,
             };
         }
         if shared.controls.was_pressed(Action::Method, input) {

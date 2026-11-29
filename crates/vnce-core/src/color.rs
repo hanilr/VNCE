@@ -11,6 +11,7 @@ use std::str::FromStr;
 ///
 /// Variants are ordered from the least to the most capable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[non_exhaustive]
 pub enum ColorDepth {
     /// No color support; only text modifiers are used.
     NoColor,

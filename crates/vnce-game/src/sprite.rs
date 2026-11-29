@@ -135,6 +135,7 @@ fn fit(total: u32, frame: u32, margin: u32, spacing: u32) -> u32 {
 
 /// How an [`Animation`] continues after its last frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum Playback {
     /// Starts again from the first frame.
     #[default]

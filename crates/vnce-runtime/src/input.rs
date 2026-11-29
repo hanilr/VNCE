@@ -542,11 +542,12 @@ impl InputState {
                             self.pending.pressed.insert(code);
                         }
                     }
-                    KeyEventKind::Release => {
-                        if self.down.remove(&code).is_some() {
-                            self.pending.released.insert(code);
-                        }
+                    KeyEventKind::Release if self.down.remove(&code).is_some() => {
+                        self.pending.released.insert(code);
                     }
+                    // Releases of keys that were not held and later kinds of key events
+                    // change no held keys.
+                    _ => {}
                 }
             }
             Event::Mouse(mouse) => self.handle_mouse(mouse, now),

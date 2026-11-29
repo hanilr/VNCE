@@ -100,6 +100,7 @@ impl KeyEvent {
 
 /// A key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum KeyCode {
     /// A character key. Letters are reported in their shifted form when Shift is held.
     Char(char),
@@ -237,6 +238,7 @@ impl std::str::FromStr for KeyCode {
 
 /// Whether a key was pressed, repeated (held down) or released.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum KeyEventKind {
     /// The key was pressed.
     Press,

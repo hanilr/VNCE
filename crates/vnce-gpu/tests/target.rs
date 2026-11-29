@@ -109,6 +109,7 @@ impl Backend for Window {
                     );
                     counts.1 += 1;
                 }
+                _ => panic!("an image kind this test does not know"),
             }
         }
         Some(Ok(()))

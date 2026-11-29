@@ -42,6 +42,7 @@ impl BitOr for Borders {
 
 /// The characters used for borders.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum BorderType {
     /// `┌─┐` thin lines.
     #[default]

@@ -15,6 +15,7 @@ use crate::color::Rgba;
 
 /// An error while loading an image.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum ImageError {
     /// The file could not be read.
     Io(io::Error),

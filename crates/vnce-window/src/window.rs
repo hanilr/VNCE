@@ -111,6 +111,7 @@ fn with_icons(
 
 /// The size a window opens with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum WindowSize {
     /// Columns and rows of cells.
     Cells(u16, u16),

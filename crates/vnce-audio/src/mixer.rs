@@ -9,6 +9,7 @@ pub const MAX_VOICES: usize = 32;
 
 /// A group of sounds with its own volume (for separate music and effects sliders).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum Group {
     /// Sound effects (the default).
     #[default]

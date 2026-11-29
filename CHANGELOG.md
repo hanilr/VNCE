@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   API.
 - `GamepadId`, `ParseNoteError` and `WindowError` keep their inside private:
   `GamepadId::new` / `get`, `ParseNoteError::note`, `WindowError::message`.
+- Enums that may get more variants are `#[non_exhaustive]`, so a `match` on them needs a
+  `_` arm: `Group`, `Wave`, `Preset`, `ColorDepth`, `Wheel`, `Spread`, `Neighbors`,
+  `Playback`, `Power`, `Readback`, `ScaleQuality`, `BlendMode`, `ImageError`,
+  `PixelMode`, `Quality`, `kitty::Compression`, `FpsLimit`, `ConfigError`, `RunError`,
+  `GraphicsProtocol`, `GraphicsMode`, `KeyCode`, `KeyEventKind`, `ImageView`,
+  `BorderType`, `Constraint` and `WindowSize`.
 
 ## [0.6.0] - 2026-11-29
 

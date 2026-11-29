@@ -10,6 +10,7 @@ use crate::query::TerminalInfo;
 
 /// A terminal graphics protocol that shows real pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum GraphicsProtocol {
     /// The Kitty graphics protocol (Kitty, `WezTerm`, Ghostty, Konsole, …).
     Kitty,
@@ -21,6 +22,7 @@ pub enum GraphicsProtocol {
 
 /// How [`Frame::draw_image`](crate::Frame::draw_image) shows images.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum GraphicsMode {
     /// Real pixels through a graphics protocol.
     Protocol(GraphicsProtocol),

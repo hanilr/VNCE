@@ -18,6 +18,7 @@ static CREATING: Mutex<()> = Mutex::new(());
 
 /// Which GPU to prefer on machines with more than one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum Power {
     /// The fastest GPU (usually a discrete one).
     #[default]

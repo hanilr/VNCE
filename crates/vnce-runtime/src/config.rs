@@ -10,6 +10,7 @@ pub const MAX_RATE: u32 = 1000;
 
 /// How often frames are drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum FpsLimit {
     /// At most this many frames per second (1 to [`MAX_RATE`]).
     Fixed(u32),
@@ -139,6 +140,7 @@ impl RunConfig {
 
 /// An invalid configuration value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ConfigError {
     /// The update rate is 0 or above [`MAX_RATE`].
     InvalidUpdateRate(u32),

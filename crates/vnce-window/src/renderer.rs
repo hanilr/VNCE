@@ -556,6 +556,8 @@ impl Renderer {
                     external.push((rects.len(), group, image.is_premultiplied()));
                     (area, cell_rect(area, layout))
                 }
+                // Image kinds this renderer does not know yet are not drawn.
+                _ => continue,
             };
             rects.push(rect);
             draws.push(area);

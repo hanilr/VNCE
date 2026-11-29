@@ -260,7 +260,7 @@ impl Game for Demo {
             KeyCode::Char('p' | 'P') => {
                 let next = match self.target.readback() {
                     Readback::Immediate => Readback::Pipelined,
-                    Readback::Pipelined => Readback::Immediate,
+                    _ => Readback::Immediate,
                 };
                 self.target.set_readback(next);
             }
@@ -295,6 +295,7 @@ impl Game for Demo {
         let readback = match self.target.readback() {
             Readback::Immediate => "immediate",
             Readback::Pipelined => "pipelined",
+            _ => "other",
         };
         let status = self.error.clone().unwrap_or_else(|| {
             format!(

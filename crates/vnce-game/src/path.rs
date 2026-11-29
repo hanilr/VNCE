@@ -16,6 +16,7 @@ pub type Cell = (usize, usize);
 
 /// Which neighbors a step can reach.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum Neighbors {
     /// Up, right, down and left.
     #[default]

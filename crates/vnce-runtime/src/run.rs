@@ -13,6 +13,7 @@ use crate::driver::{Driver, TerminalDriver};
 
 /// An error that stops [`run`].
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum RunError {
     /// The configuration is invalid.
     Config(ConfigError),

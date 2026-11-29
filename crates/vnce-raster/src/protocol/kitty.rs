@@ -31,6 +31,7 @@ pub struct Placement {
 
 /// How the pixel data is compressed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Compression {
     /// Raw pixels.
     None,

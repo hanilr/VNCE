@@ -60,6 +60,7 @@ impl Particle {
 
 /// The directions new particles fly off in.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub enum Spread {
     /// Every direction in the x-y plane (2D bursts, or the ground of an isometric world).
     Circle,

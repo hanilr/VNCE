@@ -240,6 +240,7 @@ impl NativeImage {
 
 /// An image of a [`FrameView`], in drawing order (later ones on top).
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub enum ImageView<'a> {
     /// Pixels drawn with [`Frame::draw_image`](crate::Frame::draw_image), to be scaled
     /// to fill `area` (in cells). `changed` is `false` when the same pixels were shown in

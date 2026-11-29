@@ -14,6 +14,7 @@ pub enum Direction {
 
 /// How much space one part of a [`Layout`] gets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Constraint {
     /// Exactly this many cells (less only when the area is too small).
     Length(u16),
