@@ -155,9 +155,12 @@ fn block_color(
     if alpha / count < 0.5 {
         return [0.0; 4];
     }
+    // Equal counts go to the brighter ink, so every run gives the same picture (the map's
+    // order is random).
     let main = inks
-        .values()
-        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .iter()
+        .max_by(|(ka, a), (kb, b)| a.0.total_cmp(&b.0).then(ka.cmp(kb)))
+        .map(|(_, v)| v)
         .filter(|(n, _)| *n >= (COVER * s as f32).min(count / 4.0));
     let c = match main {
         Some((n, sum)) => sum.map(|v| v / n),

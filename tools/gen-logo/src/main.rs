@@ -15,12 +15,15 @@
 //! ```
 //!
 //! Writes `vnce-logo.svg` and `vnce-logo-{16,32,64,256,512}.png` into the given folder,
-//! and `vnce-banner.svg` and `vnce-banner.png` (1280 x 640).
+//! and `vnce-banner.svg` and `vnce-banner.png` (1280 x 640). For small sizes it writes the
+//! icon (a bold V, see `icon.rs`): `vnce-icon-{16,24,32,48}.png`, and `vnce-icon.ico` for
+//! Windows programs with the icon at 16 to 48 pixels and the logo at 64 and 256.
 
 mod banner;
 mod farm;
 mod geometry;
 mod horse;
+mod icon;
 mod paint;
 mod pixelate;
 mod raster;
@@ -69,6 +72,23 @@ fn generate(out_dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
             println!("wrote {}", path.display());
         }
     }
+
+    // The small icon, and the Windows icon file: the icon up to 48 pixels, the logo above.
+    let mut ico = Vec::new();
+    for n in icon::SIZES {
+        let png = icon::render(n).to_png()?;
+        let path = out_dir.join(format!("vnce-icon-{n}.png"));
+        std::fs::write(&path, &png)?;
+        println!("wrote {}", path.display());
+        ico.push((n, png));
+    }
+    for n in [64, 256] {
+        let logo = draw(&scene, n, n);
+        ico.push((n as u32, to_canvas(&logo, n, n).to_png()?));
+    }
+    let path = out_dir.join("vnce-icon.ico");
+    std::fs::write(&path, icon::ico(&ico))?;
+    println!("wrote {}", path.display());
 
     // The banner, one pixel per design unit.
     let scene = banner::scene();

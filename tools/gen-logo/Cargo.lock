@@ -109,7 +109,7 @@ checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
 
 [[package]]
 name = "vnce-core"
-version = "0.1.0"
+version = "0.4.1"
 dependencies = [
  "unicode-segmentation",
  "unicode-width",
@@ -117,7 +117,7 @@ dependencies = [
 
 [[package]]
 name = "vnce-raster"
-version = "0.1.0"
+version = "0.4.1"
 dependencies = [
  "miniz_oxide 0.8.9",
  "png",
