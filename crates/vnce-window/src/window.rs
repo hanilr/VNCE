@@ -18,16 +18,16 @@ use vnce_raster::{Canvas, Rgba};
 use vnce_runtime::Driver;
 use vnce_term::input::{MouseButton, MouseEvent, MouseEventKind};
 use vnce_term::{
-    Backend, Event, FrameView, ImeEvent, KeyCode, KeyEvent, KeyEventKind, KeyModifiers,
+    Backend, CursorIcon, Event, FrameView, ImeEvent, KeyCode, KeyEvent, KeyEventKind, KeyModifiers,
     TerminalInfo, TerminalOptions, WindowRequest, WindowState,
 };
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
-use winit::event::{ElementState, Ime, MouseScrollDelta, WindowEvent};
+use winit::event::{DeviceEvent, DeviceId, ElementState, Ime, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::keyboard::{ModifiersState, PhysicalKey};
 use winit::platform::pump_events::EventLoopExtPumpEvents;
-use winit::window::{Fullscreen, Icon, Window, WindowId};
+use winit::window::{CursorGrabMode, Fullscreen, Icon, Window, WindowId};
 
 use crate::gamepad::Gamepads;
 use crate::keys;
@@ -49,6 +49,25 @@ const ICON_48: &[u8] = include_bytes!("../icons/vnce-icon-48.png");
 pub fn vnce_icon(size: u32) -> Canvas {
     let bytes = if size <= 24 { ICON_16 } else { ICON_48 };
     Canvas::from_png(bytes).expect("the bundled icon is a valid PNG")
+}
+
+/// The `winit` cursor for an engine cursor shape.
+fn cursor_icon(icon: CursorIcon) -> winit::window::CursorIcon {
+    use winit::window::CursorIcon as Winit;
+    match icon {
+        CursorIcon::Pointer => Winit::Pointer,
+        CursorIcon::Text => Winit::Text,
+        CursorIcon::Crosshair => Winit::Crosshair,
+        CursorIcon::Grab => Winit::Grab,
+        CursorIcon::Grabbing => Winit::Grabbing,
+        CursorIcon::Move => Winit::Move,
+        CursorIcon::NotAllowed => Winit::NotAllowed,
+        CursorIcon::Wait => Winit::Wait,
+        CursorIcon::ResizeHorizontal => Winit::EwResize,
+        CursorIcon::ResizeVertical => Winit::NsResize,
+        // The default arrow, and shapes added later.
+        _ => Winit::Default,
+    }
 }
 
 /// A winit icon from a canvas.
@@ -149,6 +168,10 @@ impl WindowOptions {
 
 /// What the backend and the driver share: the window, its surface and renderer, and the
 /// events waiting for the game.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches of the window and the mouse"
+)]
 struct State {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
@@ -170,9 +193,13 @@ struct State {
     held: HashMap<PhysicalKey, Vec<KeyCode>>,
     /// The cell of the input method's candidate window while it is on.
     ime: Option<Position>,
-    /// The mouse in cells, and the buttons held.
+    /// The mouse in cells and in pixels of the grid, and the buttons held (in the order of
+    /// [`MouseButton::ALL`]).
     mouse: Option<(u16, u16)>,
-    buttons: [bool; 3],
+    pointer: Option<(u32, u32)>,
+    buttons: [bool; 5],
+    /// Whether the game grabbed the pointer (raw motion is then reported).
+    grabbed: bool,
     /// Frames shown so far, and a picture to save of one of them (see
     /// [`WindowOptions::screenshot`]).
     presented: u64,
@@ -208,6 +235,12 @@ impl State {
         let changed = grid != self.grid;
         self.grid = grid;
         changed
+    }
+
+    /// A pixel position of the window in pixels of the grid (from its top left corner).
+    fn grid_pixel(&self, x: f64, y: f64) -> (u32, u32) {
+        let at = |v: f64, offset: u32| (v - f64::from(offset)).max(0.0) as u32;
+        (at(x, self.layout.offset.0), at(y, self.layout.offset.1))
     }
 
     /// The cell under a pixel position.
@@ -276,6 +309,19 @@ impl State {
                 self.pads.rumble(*strength, *duration);
             }
             WindowRequest::Ime(position) => self.set_ime(*position),
+            WindowRequest::CursorIcon(icon) => self.window.set_cursor(cursor_icon(*icon)),
+            WindowRequest::CursorGrab(grab) => {
+                let result = if *grab {
+                    // Locked where the system allows it (Wayland, macOS, Windows' newer
+                    // versions), else kept inside the window.
+                    self.window
+                        .set_cursor_grab(CursorGrabMode::Locked)
+                        .or_else(|_| self.window.set_cursor_grab(CursorGrabMode::Confined))
+                } else {
+                    self.window.set_cursor_grab(CursorGrabMode::None)
+                };
+                self.grabbed = *grab && result.is_ok();
+            }
             // Later kinds of requests are not known to this window.
             _ => {}
         }
@@ -298,12 +344,77 @@ impl State {
 
     fn mouse_event(&mut self, kind: MouseEventKind) {
         if let Some((column, row)) = self.mouse {
-            self.events.push_back(Event::Mouse(MouseEvent::new(
-                kind,
-                column,
-                row,
-                keys::modifiers(self.modifiers),
-            )));
+            let event = MouseEvent::new(kind, column, row, keys::modifiers(self.modifiers));
+            self.events.push_back(Event::Mouse(match self.pointer {
+                Some((x, y)) => event.with_pixel(x, y),
+                None => event,
+            }));
+        }
+    }
+
+    /// Raw motion of the mouse (only while the pointer is grabbed, for mouse look).
+    fn device_event(&mut self, event: &DeviceEvent) {
+        if let DeviceEvent::MouseMotion { delta: (x, y) } = *event {
+            if self.grabbed {
+                let round =
+                    |v: f64| v.round().clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32;
+                self.mouse_event(MouseEventKind::Motion {
+                    x: round(x),
+                    y: round(y),
+                });
+            }
+        }
+    }
+
+    /// A mouse button pressed or released.
+    fn mouse_button(&mut self, state: ElementState, button: winit::event::MouseButton) {
+        let button = match button {
+            winit::event::MouseButton::Left => MouseButton::Left,
+            winit::event::MouseButton::Right => MouseButton::Right,
+            winit::event::MouseButton::Middle => MouseButton::Middle,
+            winit::event::MouseButton::Back => MouseButton::Back,
+            winit::event::MouseButton::Forward => MouseButton::Forward,
+            winit::event::MouseButton::Other(_) => return,
+        };
+        let pressed = state == ElementState::Pressed;
+        self.buttons[button.index()] = pressed;
+        self.mouse_event(if pressed {
+            MouseEventKind::Down(button)
+        } else {
+            MouseEventKind::Up(button)
+        });
+    }
+
+    /// The wheel or a touchpad scrolled.
+    fn wheel(&mut self, delta: MouseScrollDelta) {
+        // winit: positive moves the content right and down, so the view scrolls
+        // left and up; the engine counts right and down as positive.
+        let (x, y) = match delta {
+            MouseScrollDelta::LineDelta(x, y) => (f64::from(-x), f64::from(-y)),
+            MouseScrollDelta::PixelDelta(p) => (
+                -p.x / f64::from(self.layout.cell.0.max(1)),
+                -p.y / f64::from(self.layout.cell.1.max(1)),
+            ),
+        };
+        let whole = |v: f64| v.fract() == 0.0 && v.abs() <= 10.0;
+        if whole(x) && whole(y) {
+            // Wheel clicks: whole steps, as terminals send them.
+            let steps = [
+                (y, MouseEventKind::ScrollDown, MouseEventKind::ScrollUp),
+                (x, MouseEventKind::ScrollRight, MouseEventKind::ScrollLeft),
+            ];
+            for (amount, forward, back) in steps {
+                let kind = if amount > 0.0 { forward } else { back };
+                for _ in 0..amount.abs() as u32 {
+                    self.mouse_event(kind);
+                }
+            }
+        } else {
+            let units = |v: f64| (v * 120.0).round().clamp(-1e6, 1e6) as i32;
+            self.mouse_event(MouseEventKind::ScrollBy {
+                x: units(x),
+                y: units(y),
+            });
         }
     }
 
@@ -368,10 +479,11 @@ impl State {
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
-                let cell = self.cell_at(position.x, position.y);
-                if self.mouse != Some(cell) {
-                    self.mouse = Some(cell);
-                    let held = [MouseButton::Left, MouseButton::Right, MouseButton::Middle]
+                let pixel = self.grid_pixel(position.x, position.y);
+                if self.pointer != Some(pixel) {
+                    self.mouse = Some(self.cell_at(position.x, position.y));
+                    self.pointer = Some(pixel);
+                    let held = MouseButton::ALL
                         .into_iter()
                         .zip(self.buttons)
                         .find(|(_, down)| *down)
@@ -379,35 +491,10 @@ impl State {
                     self.mouse_event(held.map_or(MouseEventKind::Moved, MouseEventKind::Drag));
                 }
             }
-            WindowEvent::MouseInput { state, button, .. } => {
-                let (button, index) = match button {
-                    winit::event::MouseButton::Left => (MouseButton::Left, 0),
-                    winit::event::MouseButton::Right => (MouseButton::Right, 1),
-                    winit::event::MouseButton::Middle => (MouseButton::Middle, 2),
-                    _ => return,
-                };
-                let pressed = state == ElementState::Pressed;
-                self.buttons[index] = pressed;
-                self.mouse_event(if pressed {
-                    MouseEventKind::Down(button)
-                } else {
-                    MouseEventKind::Up(button)
-                });
-            }
-            WindowEvent::MouseWheel { delta, .. } => {
-                let lines = match delta {
-                    MouseScrollDelta::LineDelta(_, y) => y,
-                    MouseScrollDelta::PixelDelta(p) => (p.y / f64::from(self.layout.cell.1)) as f32,
-                };
-                let kind = if lines > 0.0 {
-                    MouseEventKind::ScrollUp
-                } else {
-                    MouseEventKind::ScrollDown
-                };
-                for _ in 0..(lines.abs().round() as u32).clamp(1, 10) {
-                    self.mouse_event(kind);
-                }
-            }
+            WindowEvent::CursorEntered { .. } => self.mouse_event(MouseEventKind::Entered),
+            WindowEvent::CursorLeft { .. } => self.mouse_event(MouseEventKind::Left),
+            WindowEvent::MouseInput { state, button, .. } => self.mouse_button(state, button),
+            WindowEvent::MouseWheel { delta, .. } => self.wheel(delta),
             _ => {}
         }
     }
@@ -566,6 +653,12 @@ impl ApplicationHandler for App {
     fn window_event(&mut self, _event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         if let Some(state) = &self.state {
             state.borrow_mut().handle(event);
+        }
+    }
+
+    fn device_event(&mut self, _event_loop: &ActiveEventLoop, _id: DeviceId, event: DeviceEvent) {
+        if let Some(state) = &self.state {
+            state.borrow_mut().device_event(&event);
         }
     }
 }
@@ -783,7 +876,9 @@ fn gpu_state(window: &Arc<Window>, options: &WindowOptions) -> Result<State, Str
         held: HashMap::new(),
         ime: None,
         mouse: None,
-        buttons: [false; 3],
+        pointer: None,
+        buttons: [false; 5],
+        grabbed: false,
         presented: 0,
         screenshot: options.screenshot.clone(),
         pads: Gamepads::empty(),

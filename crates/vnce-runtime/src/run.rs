@@ -145,6 +145,11 @@ where
         ctx.window_state = terminal.backend().window_state();
         terminal.autoresize()?;
         ctx.size = terminal.size();
+        // A native window's cell size changes with its scale and font; terminals told
+        // theirs once.
+        if ctx.terminal_info.native_window {
+            ctx.terminal_info = terminal.backend().terminal_info();
+        }
         terminal.draw(|frame| game.render(&ctx, frame))?;
         ctx.record_frame(now, terminal.frame_count());
 
