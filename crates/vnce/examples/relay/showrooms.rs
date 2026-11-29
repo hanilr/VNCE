@@ -2,6 +2,7 @@
 //! pixels, scaling) and the archive terminal (widgets and text).
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use vnce::vnce_core::{Color, Modifiers, Rect, Style};
@@ -39,8 +40,8 @@ fn titled(title: String, accent: Color) -> Block<'static> {
 pub struct Prism {
     /// The test picture shown in every mode.
     picture: Canvas,
-    /// Small pixel art for the scaling comparison.
-    sprite: Canvas,
+    /// Small pixel art for the scaling comparison (a QOI asset).
+    sprite: Arc<Canvas>,
     /// The picture scaled to each panel size (it only changes on resize).
     scaled: HashMap<(u32, u32), Canvas>,
     work: Canvas,
@@ -53,25 +54,10 @@ pub struct Prism {
 }
 
 impl Prism {
-    pub fn new() -> Self {
+    pub fn new(sprite: Arc<Canvas>) -> Self {
         Self {
             picture: test_picture(),
-            sprite: Canvas::from_art(
-                &[
-                    "....kkkk....",
-                    "..kkyyyykk..",
-                    ".kyyyyyyyyk.",
-                    ".kyykyykyyk.",
-                    "kyyyyyyyyyyk",
-                    "kyyyyyyyyyyk",
-                    "kyykyyyykyyk",
-                    ".kyykkkkyyk.",
-                    ".kyyyyyyyyk.",
-                    "..kkyyyykk..",
-                    "....kkkk....",
-                ],
-                &[('k', Rgba::rgb(30, 20, 40)), ('y', Rgba::rgb(255, 205, 70))],
-            ),
+            sprite,
             scaled: HashMap::new(),
             work: Canvas::new(0, 0),
             dither: false,
@@ -138,6 +124,10 @@ fn test_picture() -> Canvas {
 impl Scene<Shared> for Prism {
     fn update(&mut self, shared: &mut Shared, ctx: &mut Context) -> Transition<Shared> {
         self.time += ctx.dt_secs();
+        // The sprite file changed on disk (hot reload in debug builds).
+        if shared.assets.reload_changed().contains("sprites/smile") {
+            self.sprite = shared.picture("sprites/smile");
+        }
         let input = ctx.input();
         if input.was_pressed(KeyCode::Char('d')) {
             self.dither = !self.dither;
@@ -273,16 +263,19 @@ pub struct Archive {
     energy: u32,
     /// Where the topic list was drawn, for mouse clicks.
     list_area: Rect,
+    /// The engine page, a text asset.
+    engine: Arc<str>,
 }
 
 impl Archive {
-    pub fn new(cores: u32, energy: u32) -> Self {
+    pub fn new(cores: u32, energy: u32, engine: Arc<str>) -> Self {
         Self {
             topics: ListState::with_selected(Some(0)),
             scroll: 0,
             cores,
             energy,
             list_area: Rect::default(),
+            engine,
         }
     }
 }
@@ -300,7 +293,7 @@ const TOPICS: [&str; 5] = [
     clippy::too_many_lines,
     reason = "the archive's texts, one topic after another"
 )]
-fn topic(index: usize) -> Text<'static> {
+fn topic(index: usize, engine: &str) -> Text<'static> {
     let bold = Style::new().fg(ACCENT).bold();
     let soft = Style::new().fg(Color::rgb(170, 190, 220));
     let mut text = Text::default();
@@ -379,24 +372,26 @@ fn topic(index: usize) -> Text<'static> {
             }
         }
         3 => {
+            // A text asset: the first line is the heading, blank lines end paragraphs.
+            let mut lines = engine.lines();
             push(Line::from(Span::styled(
-                "vnce, the Variation CLI Engine",
+                lines.next().unwrap_or_default().to_owned(),
                 bold,
             )));
-            push(Line::from(""));
-            push(Line::from(
-                "Frames are double-buffered cell grids: only changed cells are written, in one \
-                 write per frame with synchronized output. Pixels reach the screen as half \
-                 blocks, quadrants, sextants, octants, braille or ASCII, or as real pixels \
-                 through the Kitty, Sixel and iTerm2 protocols, sending only the parts of an \
-                 image that changed.",
-            ));
-            push(Line::from(""));
-            push(Line::from(
-                "The game loop updates at a fixed rate and draws at its own; scenes, key \
-                 bindings, collision, tile maps, cameras, timers, save files, a mixer with \
-                 synthesis and a wgpu renderer complete it.",
-            ));
+            let mut paragraph = String::new();
+            for line in lines.chain([""]) {
+                if line.trim().is_empty() {
+                    if !paragraph.is_empty() {
+                        push(Line::from(""));
+                        push(Line::from(std::mem::take(&mut paragraph)));
+                    }
+                } else {
+                    if !paragraph.is_empty() {
+                        paragraph.push(' ');
+                    }
+                    paragraph.push_str(line.trim());
+                }
+            }
         }
         _ => {
             push(Line::from(Span::styled("Keys", bold)));
@@ -421,6 +416,10 @@ fn topic(index: usize) -> Text<'static> {
 
 impl Scene<Shared> for Archive {
     fn update(&mut self, shared: &mut Shared, ctx: &mut Context) -> Transition<Shared> {
+        // The engine page changed on disk (hot reload in debug builds).
+        if shared.assets.reload_changed().contains("archive/engine") {
+            self.engine = shared.page("archive/engine");
+        }
         let input = ctx.input();
         let before = self.topics.selected();
         if shared.controls.was_pressed(Action::Up, input) {
@@ -493,7 +492,7 @@ impl Scene<Shared> for Archive {
         let block =
             titled(format!(" {} ", TOPICS[selected]), COOL).padding(Padding::new(2, 2, 1, 0));
         let text_width = block.inner(page).width;
-        let paragraph = Paragraph::new(topic(selected)).wrap(true);
+        let paragraph = Paragraph::new(topic(selected, &self.engine)).wrap(true);
         let lines = paragraph.line_count(text_width) as u16;
         let visible = block.inner(page).height;
         self.scroll = self.scroll.min(lines.saturating_sub(visible));

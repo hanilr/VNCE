@@ -6,9 +6,12 @@
 //!   doors eased with timers.
 //! - Observatory: a nebula from a GPU fragment shader (`ShaderQuad`), or the CPU.
 //! - Reactor: a 3D core with depth and MSAA (`MeshRenderer`), or a CPU rasterized one.
-//! - Prism Hall: one picture in every pixel mode, real pixels, fast and exact scaling.
+//! - Prism Hall: one picture in every pixel mode, real pixels, fast and exact scaling (of
+//!   a QOI picture loaded by name with `vnce_assets`).
 //! - Sound Lab: synthesized notes, music and panning (`vnce_audio`), and a waveform.
-//! - Archive: layouts, wrapped Unicode text, lists, gauges, borders, the FPS overlay.
+//! - Archive: layouts, wrapped Unicode text, lists, gauges, borders, the FPS overlay, and
+//!   a page that is a text asset: edit `examples/relay/assets/archive/engine.txt` while
+//!   the game runs (a debug build) and the archive shows the new text.
 //!
 //! Drones guard the reactor (collision through a `SpatialGrid`); the best time, the
 //! settings and the controls are kept in a save file.
@@ -46,7 +49,10 @@ mod world;
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
+use std::sync::Arc;
 use std::time::Duration;
+
+use vnce::vnce_assets::{Assets, PackWriter};
 
 use vnce::vnce_core::{Color, Rect, Style};
 use vnce::vnce_game::{ActionMap, Binding, SaveFile, SceneStack};
@@ -187,6 +193,8 @@ pub(crate) struct Shared {
     pub(crate) save: SaveFile,
     /// Set by the pause menu: the station below it goes back to the title.
     pub(crate) to_title: bool,
+    /// Archive pages and pictures, by name.
+    pub(crate) assets: Assets,
 }
 
 impl Shared {
@@ -212,7 +220,23 @@ impl Shared {
             stats: RefCell::new(Stats::default()),
             save,
             to_title: false,
+            assets: station_assets(),
         }
+    }
+
+    /// A picture of the station's assets, or an empty one if it cannot be loaded: the
+    /// game goes on.
+    pub(crate) fn picture(&mut self, name: &str) -> Arc<Canvas> {
+        self.assets
+            .image(name)
+            .unwrap_or_else(|_| Arc::new(Canvas::new(1, 1)))
+    }
+
+    /// A text page of the station's assets, or the reason it cannot be loaded.
+    pub(crate) fn page(&mut self, name: &str) -> Arc<str> {
+        self.assets
+            .text(name)
+            .unwrap_or_else(|error| Arc::from(error.to_string()))
     }
 
     /// Writes the best time, the settings and the controls to the save file.
@@ -267,6 +291,31 @@ impl Shared {
         let index = self.modes.iter().position(|&m| m == current).unwrap_or(0);
         ctx.set_graphics_mode(self.modes[(index + 1) % self.modes.len()]);
     }
+}
+
+/// Relay's assets: the folder next to its source, so the files load again when they change
+/// while a debug build runs; when the folder is not there (the program was copied
+/// elsewhere), a pack made in memory from the same files, compiled into the program.
+fn station_assets() -> Assets {
+    const FOLDER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/relay/assets");
+    if let Ok(assets) = Assets::folder(FOLDER) {
+        return assets;
+    }
+    let mut pack = PackWriter::new();
+    for (name, bytes) in [
+        (
+            "archive/engine.txt",
+            include_bytes!("assets/archive/engine.txt").as_slice(),
+        ),
+        (
+            "sprites/smile.qoi",
+            include_bytes!("assets/sprites/smile.qoi").as_slice(),
+        ),
+    ] {
+        pack.add(name, bytes.to_vec())
+            .expect("valid, distinct names");
+    }
+    Assets::from_pack(pack.to_bytes()).expect("a pack written in memory is valid")
 }
 
 /// The save file key of the display method: a native window keeps its own, so a method

@@ -1,0 +1,13 @@
+vnce, the Variation CLI Engine
+
+Frames are double-buffered cell grids: only changed cells are written, in one write per
+frame with synchronized output. Pixels reach the screen as half blocks, quadrants,
+sextants, octants, braille or ASCII, or as real pixels through the Kitty, Sixel and
+iTerm2 protocols, sending only the parts of an image that changed.
+
+The game loop updates at a fixed rate and draws at its own; scenes, key bindings,
+collision, tile maps, cameras, timers, save files, a mixer with synthesis and a wgpu
+renderer complete it.
+
+This page is a text asset (examples/relay/assets/archive/engine.txt), loaded by name
+with vnce_assets. Edit it while the game runs: the archive shows the new text.

@@ -494,12 +494,16 @@ impl Scene<Shared> for Play {
             if self.near(self.station.screen) {
                 shared.sounds.play(Sfx::Blip);
                 self.pending = Some(Room::Prism);
-                return Transition::push(showrooms::Prism::new());
+                return Transition::push(showrooms::Prism::new(shared.picture("sprites/smile")));
             }
             if self.near(self.station.terminal) {
                 shared.sounds.play(Sfx::Blip);
                 self.pending = Some(Room::Archive);
-                return Transition::push(showrooms::Archive::new(self.carried, self.player.energy));
+                return Transition::push(showrooms::Archive::new(
+                    self.carried,
+                    self.player.energy,
+                    shared.page("archive/engine"),
+                ));
             }
         }
 

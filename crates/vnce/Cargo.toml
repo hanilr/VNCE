@@ -89,12 +89,12 @@ required-features = ["game", "ui"]
 name = "lantern"
 required-features = ["game", "ui"]
 
-# The showcase game: GPU scenes with the `gpu` feature, sound with `audio`. Its smoke test
-# runs with `cargo test`.
+# The showcase game: GPU scenes with the `gpu` feature, sound with `audio`, archive pages
+# and pictures from `vnce_assets`. Its smoke test runs with `cargo test`.
 [[example]]
 name = "relay"
 path = "examples/relay/main.rs"
-required-features = ["game", "ui"]
+required-features = ["game", "ui", "assets"]
 test = true
 
 # The isometric showcase: a GPU ocean with the `gpu` feature, sound with `audio`. Its
@@ -121,6 +121,13 @@ required-features = ["audio", "ui"]
 [[example]]
 name = "pack"
 required-features = ["assets"]
+
+# Assets by name, hot reload and packs. Its smoke test runs with `cargo test`.
+[[example]]
+name = "assets"
+path = "examples/assets/main.rs"
+required-features = ["assets"]
+test = true
 
 # docs.rs documents every optional feature.
 [package.metadata.docs.rs]

@@ -1,0 +1,1 @@
+Edit the files in examples/assets/files while this runs: they load again.
