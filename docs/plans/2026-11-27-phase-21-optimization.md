@@ -233,3 +233,18 @@ allocates (the block's sums are on the stack).
 Blocks alone, with each voice still giving one frame at a time through `Voice::next`,
 were 5 % slower; the gain comes from the loop over a voice's frames. (The baseline above
 was 11 ms on the slower morning run; the before / after numbers here are interleaved.)
+
+### 5. Paragraph
+
+`Paragraph::render` wraps only the rows it draws (the scroll offset plus the height of the
+area); `wrap` stops once that many rows are complete. Rows that are complete never change
+later, so they are the same as before; a new test checks every row limit against
+wrapping the whole text, with and without wrapping, for widths 1 to 23 and wide
+characters. `Paragraph::line_count` still counts every row. The `perf` example gained a
+scenario for the case this is for: a 2000-line log drawn from its start (committed
+before the change, so both builds measure it).
+
+| Scenario (`perf`) | Before | After | Speed-up |
+| --- | ---: | ---: | ---: |
+| Paragraph, 140 KB log of 2000 lines | 6.92 ms | 0.383 ms | 18 × |
+| Paragraph, 12 KB of wrapped text (63 rows, 58 shown) | 0.847 ms | 0.765 ms | 1.1 × |

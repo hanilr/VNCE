@@ -94,17 +94,23 @@ impl<'a> Paragraph<'a> {
     /// Number of rows the text takes in `width` columns (after wrapping), for scrolling.
     #[must_use]
     pub fn line_count(&self, width: u16) -> usize {
-        self.rows(width).len()
+        self.rows(width, usize::MAX).len()
     }
 
     /// The rows of the text for `width` columns.
-    fn rows(&self, width: u16) -> Vec<Row<'_>> {
+    ///
+    /// Only the first `limit` rows are made (the rest of the text is not wrapped): drawing
+    /// needs the rows up to the bottom of the area, not those of a long text below it.
+    fn rows(&self, width: u16, limit: usize) -> Vec<Row<'_>> {
         let mut rows = Vec::new();
         for line in &self.text.lines {
+            if rows.len() >= limit {
+                break;
+            }
             let alignment = line.alignment.unwrap_or(self.alignment);
             let graphemes = line.graphemes(self.text.style);
             if self.wrap {
-                for row in wrap(graphemes, width) {
+                for row in wrap(graphemes, width, limit - rows.len()) {
                     rows.push((row, alignment));
                 }
             } else {
@@ -125,9 +131,13 @@ pub(crate) fn grapheme_width(grapheme: &str) -> u16 {
 
 /// Splits a line into rows of at most `width` columns at whitespace; words longer than a
 /// row are broken. Spaces at a wrap point are dropped, leading spaces are kept.
+///
+/// Stops once `limit` rows are complete (rows already made never change later, so they
+/// are the same as when the whole line is wrapped).
 fn wrap<'t>(
     graphemes: impl Iterator<Item = (&'t str, Style)>,
     width: u16,
+    limit: usize,
 ) -> Vec<Vec<(&'t str, Style)>> {
     struct State<'t> {
         width: u16,
@@ -192,6 +202,10 @@ fn wrap<'t>(
         word_width: 0,
     };
     for (grapheme, style) in graphemes {
+        if state.rows.len() >= limit {
+            state.rows.truncate(limit);
+            return state.rows;
+        }
         let width = grapheme_width(grapheme);
         if grapheme.chars().all(char::is_whitespace) {
             if !state.word.is_empty() {
@@ -215,6 +229,7 @@ fn wrap<'t>(
         state.place_word();
     }
     state.rows.push(state.row);
+    state.rows.truncate(limit);
     state.rows
 }
 
@@ -258,7 +273,10 @@ impl Widget for Paragraph<'_> {
             return;
         }
         buffer.set_style(area, self.style);
-        let rows = self.rows(area.width);
+        let rows = self.rows(
+            area.width,
+            usize::from(self.scroll).saturating_add(usize::from(area.height)),
+        );
         for (y, (row, alignment)) in
             (area.top()..area.bottom()).zip(rows.iter().skip(self.scroll.into()))
         {
@@ -291,6 +309,23 @@ mod tests {
         let mut buffer = Buffer::empty(Size::new(width, height));
         paragraph.render(Rect::new(0, 0, width, height), &mut buffer);
         rows(&buffer)
+    }
+
+    /// Wrapping only the rows that are drawn gives the same rows as wrapping everything.
+    #[test]
+    fn limited_rows_are_the_first_rows_of_the_whole_text() {
+        let text = "the quick  brown fox jumps over\nthe lazy dog\n\n  a verylongwordthatbreaks \
+                    and 日本語のテキスト that is wide, then more words and more words.";
+        for wrap in [true, false] {
+            let p = Paragraph::new(text).wrap(wrap).ellipsis(true);
+            for width in 1..24 {
+                let all = p.rows(width, usize::MAX);
+                for limit in 1..=all.len() + 1 {
+                    let some = p.rows(width, limit);
+                    assert_eq!(some, all[..limit.min(all.len())], "{width} {limit}");
+                }
+            }
+        }
     }
 
     #[test]
