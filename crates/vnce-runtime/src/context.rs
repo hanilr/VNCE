@@ -390,6 +390,8 @@ impl Context {
 
 #[cfg(test)]
 mod tests {
+    use vnce_term::KeyModifiers;
+
     use super::*;
 
     fn context() -> Context {
@@ -400,6 +402,38 @@ mod tests {
             TerminalInfo::default(),
             GraphicsMode::Protocol(vnce_term::GraphicsProtocol::Kitty),
         )
+    }
+
+    fn mouse_at(ctx: &mut Context, column: u16, row: u16, pixel: Option<(u32, u32)>) {
+        use vnce_term::input::{MouseEvent, MouseEventKind};
+        let event = MouseEvent::new(MouseEventKind::Moved, column, row, KeyModifiers::NONE);
+        let event = match pixel {
+            Some((x, y)) => event.with_pixel(x, y),
+            None => event,
+        };
+        ctx.input
+            .handle_event(&vnce_term::Event::Mouse(event), Instant::now());
+    }
+
+    #[test]
+    fn the_mouse_in_a_picture() {
+        let mut ctx = context();
+        // A picture of 200 x 100 pixels drawn into 20 x 10 cells at (10, 5).
+        let area = Rect::new(10, 5, 20, 10);
+        assert_eq!(ctx.mouse_in(area, 200, 100), None);
+        // Cells only: the middle of the cell.
+        mouse_at(&mut ctx, 10, 5, None);
+        assert_eq!(ctx.mouse_in(area, 200, 100), Some((5.0, 5.0)));
+        mouse_at(&mut ctx, 29, 14, None);
+        assert_eq!(ctx.mouse_in(area, 200, 100), Some((195.0, 95.0)));
+        mouse_at(&mut ctx, 30, 14, None);
+        assert_eq!(ctx.mouse_in(area, 200, 100), None);
+        // Pixels and a known cell size (8 x 16): exact.
+        ctx.terminal_info.cell_pixels = Some((8, 16));
+        mouse_at(&mut ctx, 10, 5, Some((82, 84)));
+        let (x, y) = ctx.mouse_in(area, 200, 100).expect("inside");
+        assert!((x - 2.0 * 200.0 / 160.0).abs() < 1e-4, "{x}");
+        assert!((y - 4.0 * 100.0 / 160.0).abs() < 1e-4, "{y}");
     }
 
     #[test]

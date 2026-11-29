@@ -9,8 +9,8 @@ use vnce::vnce_core::{Color, Rect, Style};
 use vnce::vnce_game::{Emitter, Particle, Rng, Scene, Transition};
 use vnce::vnce_raster::{Canvas, Rgba};
 use vnce::vnce_runtime::Context;
-use vnce::vnce_term::Frame;
 use vnce::vnce_term::input::MouseButton;
+use vnce::vnce_term::{CursorIcon, Frame};
 use vnce::vnce_ui::{Block, BorderType, Clear, Gauge, Line, Paragraph, Widget};
 
 use crate::audio::{Mood, Sfx};
@@ -112,7 +112,9 @@ pub struct Play {
     chase_eye: Option<Vec3>,
     /// Orbit camera: yaw, pitch and distance.
     orbit: (f32, f32, f32),
-    drag: Option<(u16, u16)>,
+    drag: Option<(f32, f32)>,
+    /// Whether the right button holds the pointer for mouse look.
+    looking: bool,
     photo: bool,
     /// Flown by the autopilot (title screen and bench).
     autopilot: bool,
@@ -176,6 +178,7 @@ impl Play {
             chase_eye: None,
             orbit: (yaw + 2.4, -0.18, 24.0),
             drag: None,
+            looking: false,
             photo: false,
             autopilot: false,
             demo: false,
@@ -787,27 +790,59 @@ impl Play {
         self.advance(shared, Stick::default(), dt);
     }
 
-    /// Turns the orbit camera by dragging with the mouse and zooms with the wheel.
+    /// Turns the orbit camera by dragging with the left button, or with mouse look while
+    /// the right button is held (the window grabs the pointer and reports raw motion), and
+    /// zooms with the wheel (smoothly on touchpads).
     fn handle_mouse(&mut self, ctx: &Context) {
         let input = ctx.input();
-        let position = input.mouse_position();
-        if input.is_mouse_down(MouseButton::Left) {
-            if let (Some((x0, y0)), Some(p)) = (self.drag, position) {
-                let dx = f32::from(p.x) - f32::from(x0);
-                let dy = f32::from(p.y) - f32::from(y0);
-                if dx != 0.0 || dy != 0.0 {
-                    self.camera = CameraKind::Orbit;
-                }
-                self.orbit.0 += dx * 0.05;
-                self.orbit.1 = (self.orbit.1 - dy * 0.08).clamp(-1.3, 1.3);
+        // The pointer in pixels: exact in a window and in terminals that report pixels,
+        // else the cell scaled to about the size of a cell.
+        let pointer = input
+            .mouse_pixel()
+            .map(|(x, y)| (x as f32, y as f32))
+            .or_else(|| {
+                input
+                    .mouse_position()
+                    .map(|p| (f32::from(p.x) * 10.0, f32::from(p.y) * 20.0))
+            });
+        if input.was_mouse_pressed(MouseButton::Right) {
+            self.looking = true;
+            ctx.set_cursor_grab(true);
+            ctx.set_cursor_visible(false);
+        }
+        if self.looking && !input.is_mouse_down(MouseButton::Right) {
+            self.looking = false;
+            ctx.set_cursor_grab(false);
+            ctx.set_cursor_visible(true);
+        }
+        if input.was_mouse_pressed(MouseButton::Left) {
+            ctx.set_cursor_icon(CursorIcon::Grabbing);
+        }
+        if input.was_mouse_released(MouseButton::Left) {
+            ctx.set_cursor_icon(CursorIcon::Default);
+        }
+        let held = input.is_mouse_down(MouseButton::Left) || self.looking;
+        let mut turn = (0.0, 0.0);
+        if held {
+            let (mx, my) = input.mouse_motion();
+            if (mx, my) != (0, 0) {
+                // Raw motion while the pointer is grabbed: the pointer itself stays.
+                turn = (mx as f32, my as f32);
+            } else if let (Some((x0, y0)), Some((x, y))) = (self.drag, pointer) {
+                turn = (x - x0, y - y0);
             }
-            self.drag = position.map(|p| (p.x, p.y));
+            self.drag = pointer;
         } else {
             self.drag = None;
         }
-        let (_, wheel) = input.scroll();
-        if wheel != 0 {
-            self.orbit.2 = (self.orbit.2 * 1.15_f32.powi(wheel)).clamp(8.0, 90.0);
+        if turn != (0.0, 0.0) {
+            self.camera = CameraKind::Orbit;
+            self.orbit.0 += turn.0 * 0.005;
+            self.orbit.1 = (self.orbit.1 - turn.1 * 0.004).clamp(-1.3, 1.3);
+        }
+        let (_, wheel) = input.scroll_exact();
+        if wheel != 0.0 {
+            self.orbit.2 = (self.orbit.2 * 1.15_f32.powf(wheel)).clamp(8.0, 90.0);
         }
     }
 
@@ -879,7 +914,7 @@ impl Play {
                 .render(area, buffer);
         }
         let help = if self.photo {
-            " Photo: drag / ←→↑↓: turn · wheel: zoom · O: fly on"
+            " Photo: drag, right button / ←→↑↓: turn · wheel: zoom · O: fly on"
         } else {
             " ↑↓: climb/dive · ←→: bank · E/Q: throttle · C: camera · drag: orbit · O: photo · P: pause"
         };

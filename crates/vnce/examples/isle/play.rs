@@ -1082,18 +1082,16 @@ impl Play {
     /// Finds the tile under the mouse and the walk to it; a click starts that walk.
     fn update_mouse(&mut self, shared: &Shared, ctx: &Context) {
         let input = ctx.input();
-        let (Some(mouse), Some((area, width, height))) = (input.mouse_position(), self.shown)
-        else {
+        // The pointer in world pixels: exact where the window or the terminal reports
+        // pixels, else the middle of the cell under it.
+        let picked = self
+            .shown
+            .filter(|_| self.turn.is_none())
+            .and_then(|(area, width, height)| ctx.mouse_in(area, width, height));
+        let Some((sx, sy)) = picked else {
             self.hover = None;
             return;
         };
-        if !area.contains(mouse) || width == 0 || self.turn.is_some() {
-            self.hover = None;
-            return;
-        }
-        // The middle of the cell under the mouse, in world pixels.
-        let sx = (f32::from(mouse.x - area.x) + 0.5) * width as f32 / f32::from(area.width);
-        let sy = (f32::from(mouse.y - area.y) + 0.5) * height as f32 / f32::from(area.height);
         let view = self.current_view();
         let Some(tile) = iso::pick(&view, &self.island, sx, sy) else {
             self.hover = None;
