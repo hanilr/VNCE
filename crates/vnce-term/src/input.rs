@@ -13,6 +13,7 @@
 use std::fmt;
 use std::io;
 use std::ops::{BitOr, BitOrAssign};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use crossterm::event as ct;
@@ -521,7 +522,7 @@ pub fn poll(timeout: Duration) -> io::Result<Option<Event>> {
             return Ok(None);
         }
         // Events we do not report (media keys, modifier-only keys) are skipped.
-        if let Some(event) = convert_event(ct::read()?) {
+        if let Some(event) = convert_event(ct::read()?, mouse_units()) {
             return Ok(Some(event));
         }
         if remaining.is_zero() {
@@ -593,14 +594,65 @@ fn precise_wait(
 /// Returns an error if reading from the terminal fails.
 pub fn read() -> io::Result<Event> {
     loop {
-        if let Some(event) = convert_event(ct::read()?) {
+        if let Some(event) = convert_event(ct::read()?, mouse_units()) {
             return Ok(event);
         }
     }
 }
 
-/// Converts a `crossterm` event. Returns `None` for events that are not reported.
-fn convert_event(event: ct::Event) -> Option<Event> {
+/// How the terminal reports mouse positions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MouseUnits {
+    /// Cells, with the cell size in pixels when the terminal told it.
+    Cells(Option<(u16, u16)>),
+    /// Pixels (SGR-Pixels), with the cell size to find the cell.
+    Pixels(u16, u16),
+}
+
+/// The cell size in pixels (`width << 16 | height`, 0 when unknown), set by the terminal
+/// backend for the conversion of mouse events.
+static MOUSE_CELL: AtomicU32 = AtomicU32::new(0);
+/// Set while the terminal reports mouse positions in pixels.
+static MOUSE_PIXELS: AtomicBool = AtomicBool::new(false);
+
+/// Tells the conversion of mouse events the cell size and whether positions arrive in
+/// pixels (the terminal backend calls it after setting the modes).
+pub(crate) fn set_mouse_units(cell: Option<(u16, u16)>, pixels: bool) {
+    let packed = cell.map_or(0, |(w, h)| u32::from(w) << 16 | u32::from(h));
+    MOUSE_CELL.store(packed, Ordering::SeqCst);
+    MOUSE_PIXELS.store(pixels && packed != 0, Ordering::SeqCst);
+}
+
+fn mouse_units() -> MouseUnits {
+    let packed = MOUSE_CELL.load(Ordering::SeqCst);
+    #[allow(clippy::cast_possible_truncation, reason = "two 16-bit halves")]
+    let cell = (packed != 0).then_some(((packed >> 16) as u16, packed as u16));
+    match cell {
+        Some((w, h)) if MOUSE_PIXELS.load(Ordering::SeqCst) => MouseUnits::Pixels(w, h),
+        _ => MouseUnits::Cells(cell),
+    }
+}
+
+/// The cell and the pixel of a mouse position reported in `units`.
+fn mouse_place(column: u16, row: u16, units: MouseUnits) -> (u16, u16, Option<(u32, u32)>) {
+    match units {
+        MouseUnits::Pixels(w, h) if w > 0 && h > 0 => (
+            column / w,
+            row / h,
+            Some((u32::from(column), u32::from(row))),
+        ),
+        MouseUnits::Cells(Some((w, h))) => {
+            let center =
+                |cell: u16, size: u16| u32::from(cell) * u32::from(size) + u32::from(size / 2);
+            (column, row, Some((center(column, w), center(row, h))))
+        }
+        _ => (column, row, None),
+    }
+}
+
+/// Converts a `crossterm` event, with mouse positions in `units`. Returns `None` for
+/// events that are not reported.
+fn convert_event(event: ct::Event, units: MouseUnits) -> Option<Event> {
     Some(match event {
         ct::Event::Key(key) => Event::Key(KeyEvent {
             code: convert_key_code(key.code)?,
@@ -611,21 +663,32 @@ fn convert_event(event: ct::Event) -> Option<Event> {
                 ct::KeyEventKind::Release => KeyEventKind::Release,
             },
         }),
-        ct::Event::Mouse(mouse) => Event::Mouse(MouseEvent::new(
-            match mouse.kind {
-                ct::MouseEventKind::Down(button) => MouseEventKind::Down(convert_button(button)),
-                ct::MouseEventKind::Up(button) => MouseEventKind::Up(convert_button(button)),
-                ct::MouseEventKind::Drag(button) => MouseEventKind::Drag(convert_button(button)),
-                ct::MouseEventKind::Moved => MouseEventKind::Moved,
-                ct::MouseEventKind::ScrollDown => MouseEventKind::ScrollDown,
-                ct::MouseEventKind::ScrollUp => MouseEventKind::ScrollUp,
-                ct::MouseEventKind::ScrollLeft => MouseEventKind::ScrollLeft,
-                ct::MouseEventKind::ScrollRight => MouseEventKind::ScrollRight,
-            },
-            mouse.column,
-            mouse.row,
-            convert_modifiers(mouse.modifiers),
-        )),
+        ct::Event::Mouse(mouse) => {
+            let (column, row, pixel) = mouse_place(mouse.column, mouse.row, units);
+            let event = MouseEvent::new(
+                match mouse.kind {
+                    ct::MouseEventKind::Down(button) => {
+                        MouseEventKind::Down(convert_button(button))
+                    }
+                    ct::MouseEventKind::Up(button) => MouseEventKind::Up(convert_button(button)),
+                    ct::MouseEventKind::Drag(button) => {
+                        MouseEventKind::Drag(convert_button(button))
+                    }
+                    ct::MouseEventKind::Moved => MouseEventKind::Moved,
+                    ct::MouseEventKind::ScrollDown => MouseEventKind::ScrollDown,
+                    ct::MouseEventKind::ScrollUp => MouseEventKind::ScrollUp,
+                    ct::MouseEventKind::ScrollLeft => MouseEventKind::ScrollLeft,
+                    ct::MouseEventKind::ScrollRight => MouseEventKind::ScrollRight,
+                },
+                column,
+                row,
+                convert_modifiers(mouse.modifiers),
+            );
+            Event::Mouse(match pixel {
+                Some((x, y)) => event.with_pixel(x, y),
+                None => event,
+            })
+        }
         ct::Event::Resize(width, height) => Event::Resize(Size::new(width, height)),
         ct::Event::FocusGained => Event::FocusGained,
         ct::Event::FocusLost => Event::FocusLost,
@@ -791,7 +854,7 @@ mod tests {
             ct::KeyModifiers::CONTROL | ct::KeyModifiers::SHIFT,
             ct::KeyEventKind::Release,
         );
-        let event = convert_event(ct::Event::Key(key));
+        let event = convert_event(ct::Event::Key(key), MouseUnits::Cells(None));
         assert_eq!(
             event,
             Some(Event::Key(KeyEvent {
@@ -808,7 +871,10 @@ mod tests {
             ct::KeyCode::Media(ct::MediaKeyCode::Play),
             ct::KeyModifiers::NONE,
         );
-        assert_eq!(convert_event(ct::Event::Key(key)), None);
+        assert_eq!(
+            convert_event(ct::Event::Key(key), MouseUnits::Cells(None)),
+            None
+        );
     }
 
     #[test]
@@ -820,7 +886,7 @@ mod tests {
             modifiers: ct::KeyModifiers::ALT,
         };
         assert_eq!(
-            convert_event(ct::Event::Mouse(mouse)),
+            convert_event(ct::Event::Mouse(mouse), MouseUnits::Cells(None)),
             Some(Event::Mouse(MouseEvent::new(
                 MouseEventKind::Drag(MouseButton::Right),
                 3,
@@ -829,14 +895,57 @@ mod tests {
             )))
         );
         assert_eq!(
-            convert_event(ct::Event::Resize(80, 24)),
+            convert_event(ct::Event::Resize(80, 24), MouseUnits::Cells(None)),
             Some(Event::Resize(Size::new(80, 24)))
         );
-        assert_eq!(convert_event(ct::Event::FocusLost), Some(Event::FocusLost));
         assert_eq!(
-            convert_event(ct::Event::Paste("hi".into())),
+            convert_event(ct::Event::FocusLost, MouseUnits::Cells(None)),
+            Some(Event::FocusLost)
+        );
+        assert_eq!(
+            convert_event(ct::Event::Paste("hi".into()), MouseUnits::Cells(None)),
             Some(Event::Paste("hi".into()))
         );
+    }
+
+    #[test]
+    fn mouse_positions_in_pixels_or_cells() {
+        let mouse = |column, row| {
+            ct::Event::Mouse(ct::MouseEvent {
+                kind: ct::MouseEventKind::Down(ct::MouseButton::Left),
+                column,
+                row,
+                modifiers: ct::KeyModifiers::NONE,
+            })
+        };
+        let place = |event: Option<Event>| match event {
+            Some(Event::Mouse(m)) => (m.column, m.row, m.pixel),
+            other => panic!("{other:?}"),
+        };
+        // SGR-Pixels: the terminal sends pixels; the cell comes from the cell size.
+        assert_eq!(
+            place(convert_event(mouse(105, 47), MouseUnits::Pixels(10, 20))),
+            (10, 2, Some((105, 47)))
+        );
+        // Cells with a known cell size: the middle of the cell.
+        assert_eq!(
+            place(convert_event(
+                mouse(3, 4),
+                MouseUnits::Cells(Some((10, 20)))
+            )),
+            (3, 4, Some((35, 90)))
+        );
+        assert_eq!(
+            place(convert_event(mouse(3, 4), MouseUnits::Cells(None))),
+            (3, 4, None)
+        );
+        // The backend's setting reaches the conversion.
+        set_mouse_units(Some((8, 16)), true);
+        assert_eq!(mouse_units(), MouseUnits::Pixels(8, 16));
+        set_mouse_units(Some((8, 16)), false);
+        assert_eq!(mouse_units(), MouseUnits::Cells(Some((8, 16))));
+        set_mouse_units(None, true);
+        assert_eq!(mouse_units(), MouseUnits::Cells(None));
     }
 
     #[test]

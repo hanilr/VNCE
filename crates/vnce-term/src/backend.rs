@@ -121,6 +121,13 @@ static TERMINAL_ENTERED: AtomicBool = AtomicBool::new(false);
 /// Set while the kitty keyboard protocol flags are pushed; used to pop them on restore.
 static KEYBOARD_ENHANCED: AtomicBool = AtomicBool::new(false);
 
+/// Set while the terminal reports mouse positions in pixels (SGR-Pixels), to switch it
+/// off on restore.
+static MOUSE_PIXELS_ON: AtomicBool = AtomicBool::new(false);
+
+/// Set once the game changed the mouse cursor's shape (OSC 22), to reset it on restore.
+static CURSOR_SHAPED: AtomicBool = AtomicBool::new(false);
+
 /// Installs the panic hook only once per process.
 static PANIC_HOOK: Once = Once::new();
 
@@ -189,6 +196,20 @@ impl Backend for CrosstermBackend {
         };
         self.keyboard_enhanced = options.keyboard_enhancement
             && enable_keyboard_enhancement(&mut self.stdout, supports_keyboard);
+        // Mouse positions in pixels where the terminal knows them, the cell size to find
+        // the cell (the Windows console API reports cells only).
+        let cell = self.info.cell_pixels.filter(|&(w, h)| w > 0 && h > 0);
+        let pixels = options.mouse_capture
+            && !cfg!(windows)
+            && self.info.sgr_pixels
+            && cell.is_some()
+            && self
+                .stdout
+                .write_all(b"\x1b[?1016h")
+                .and_then(|()| self.stdout.flush())
+                .is_ok();
+        MOUSE_PIXELS_ON.store(pixels, Ordering::SeqCst);
+        crate::input::set_mouse_units(cell.filter(|_| options.mouse_capture), pixels);
         Ok(())
     }
 
@@ -216,6 +237,15 @@ impl Backend for CrosstermBackend {
 
     fn terminal_info(&self) -> TerminalInfo {
         self.info.clone()
+    }
+
+    /// Changes the mouse cursor's shape with OSC 22 (kitty, foot, `WezTerm`, Ghostty);
+    /// terminals that do not know it ignore it. Other requests are for windows.
+    fn window(&mut self, request: &WindowRequest) {
+        if let WindowRequest::CursorIcon(icon) = request {
+            let _ = write!(self.stdout, "\x1b]22;{}\x1b\\", icon.css_name());
+            CURSOR_SHAPED.store(true, Ordering::SeqCst);
+        }
     }
 }
 
@@ -295,6 +325,13 @@ fn restore_terminal() {
     // Popped before leaving the alternate screen, where the flags were pushed.
     if KEYBOARD_ENHANCED.swap(false, Ordering::SeqCst) {
         let _ = execute!(stdout, event::PopKeyboardEnhancementFlags);
+    }
+    if MOUSE_PIXELS_ON.swap(false, Ordering::SeqCst) {
+        let _ = stdout.write_all(b"\x1b[?1016l");
+    }
+    crate::input::set_mouse_units(None, false);
+    if CURSOR_SHAPED.swap(false, Ordering::SeqCst) {
+        let _ = stdout.write_all(b"\x1b]22;default\x1b\\");
     }
     let _ = execute!(stdout, event::DisableFocusChange);
     let _ = execute!(stdout, event::DisableBracketedPaste);

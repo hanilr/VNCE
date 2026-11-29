@@ -39,6 +39,8 @@ pub struct TerminalInfo {
     pub kitty_graphics: bool,
     /// Kitty keyboard protocol (key release events on every platform).
     pub kitty_keyboard: bool,
+    /// Mouse positions in pixels (SGR-Pixels, DEC mode 1016), answered to DECRQM.
+    pub sgr_pixels: bool,
     /// Size of one cell in pixels, `(width, height)`.
     pub cell_pixels: Option<(u16, u16)>,
     /// Size of the text area in pixels, `(width, height)`.
@@ -64,6 +66,8 @@ impl TerminalInfo {
         // XTSMGRAPHICS: Sixel color registers and maximum geometry.
         "\x1b[?1;1;0S",
         "\x1b[?2;1;0S",
+        // DECRQM: whether mouse positions in pixels (SGR-Pixels, mode 1016) are known.
+        "\x1b[?1016$p",
         // DA1: device attributes. Every terminal answers it.
         "\x1b[c",
     )
@@ -109,8 +113,9 @@ impl TerminalInfo {
                 Sequence::Csi {
                     private,
                     params,
+                    intermediate,
                     final_byte,
-                } => info.csi(private, &params, final_byte),
+                } => info.csi(private, &params, intermediate, final_byte),
                 Sequence::Dcs(body) => {
                     if let Some(text) = body.strip_prefix(b">|") {
                         info.set_version(&String::from_utf8_lossy(text));
@@ -135,7 +140,23 @@ impl TerminalInfo {
         })
     }
 
-    fn csi(&mut self, private: Option<u8>, params: &[u16], final_byte: u8) {
+    fn csi(
+        &mut self,
+        private: Option<u8>,
+        params: &[u16],
+        intermediate: Option<u8>,
+        final_byte: u8,
+    ) {
+        if intermediate.is_some() {
+            // DECRPM, the answer to DECRQM: 1 and 2 mean the mode is known (set or
+            // reset), 3 permanently set; 0 not known, 4 permanently reset.
+            if let (Some(b'?'), Some(b'$'), b'y', [1016, 1..=3, ..]) =
+                (private, intermediate, final_byte, params)
+            {
+                self.sgr_pixels = true;
+            }
+            return;
+        }
         match (private, final_byte, params) {
             // Only the first answer counts: inside tmux, the second one comes from the
             // terminal around it, which does not draw the Sixel images.
@@ -212,10 +233,12 @@ pub(crate) fn has_device_attributes(answer: &[u8]) -> bool {
 /// One control sequence of an answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Sequence<'a> {
-    /// `CSI [private] params final`.
+    /// `CSI [private] params [intermediate] final`.
     Csi {
         private: Option<u8>,
         params: Vec<u16>,
+        /// The last intermediate byte (`$` of DECRPM, ...), if any.
+        intermediate: Option<u8>,
         final_byte: u8,
     },
     /// `DCS body ST`.
@@ -274,6 +297,13 @@ fn parse_csi(data: &[u8]) -> Option<(Option<Sequence<'_>>, usize)> {
         Some(&p @ (b'?' | b'>' | b'<' | b'=')) => (Some(p), &body[1..]),
         _ => (None, body),
     };
+    // Intermediate bytes (0x20 to 0x2F) come after the parameters.
+    let params_end = body
+        .iter()
+        .rposition(|b| !(0x20..=0x2f).contains(b))
+        .map_or(0, |i| i + 1);
+    let intermediate = body[params_end..].last().copied();
+    let body = &body[..params_end];
     let params = body
         .split(|&b| b == b';')
         .map(|p| {
@@ -286,6 +316,7 @@ fn parse_csi(data: &[u8]) -> Option<(Option<Sequence<'_>>, usize)> {
     let sequence = Sequence::Csi {
         private,
         params,
+        intermediate,
         final_byte: data[end],
     };
     Some((Some(sequence), end + 1))
@@ -362,6 +393,25 @@ mod tests {
         assert_eq!(info.cell_pixels, Some((10, 20)));
         assert_eq!(info.window_pixels, Some((800, 600)));
         assert!(info.name_contains("KITTY"));
+    }
+
+    #[test]
+    fn mouse_pixels_are_known_from_decrpm() {
+        // Set or reset: known; 0 (not recognized) and 4 (permanently reset): not.
+        for (answer, known) in [
+            (&b"[?1016;2$y[?62c"[..], true),
+            (b"[?1016;1$y", true),
+            (b"[?1016;0$y", false),
+            (b"[?1016;4$y", false),
+            (b"[?1000;2$y", false),
+            (b"[?62c", false),
+        ] {
+            assert_eq!(TerminalInfo::parse(answer).sgr_pixels, known, "{answer:?}");
+        }
+        // The intermediate byte does not hide the parameters of other answers.
+        let info = TerminalInfo::parse(b"[?1016;2$y[6;20;10t");
+        assert_eq!(info.cell_pixels, Some((10, 20)));
+        assert!(TerminalInfo::REQUEST.windows(9).any(|w| w == b"[?1016$p"));
     }
 
     #[test]
