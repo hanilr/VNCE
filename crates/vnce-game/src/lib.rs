@@ -40,7 +40,7 @@ pub use actions::{ActionMap, Binding, ParseBindingError, Wheel};
 pub use camera::Camera;
 pub use collision::{Aabb, Movement, Sides, SpatialGrid, move_and_collide};
 pub use particles::{Emitter, Particle, Spread};
-pub use path::{Neighbors, Path, Pathfinder};
+pub use path::{GridPos, Neighbors, Path, Pathfinder};
 pub use random::Rng;
 pub use save::{SaveFile, data_dir, set_data_root};
 pub use scene::{Scene, SceneStack, Transition};

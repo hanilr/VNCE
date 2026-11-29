@@ -10,13 +10,13 @@
 //! [`rotate`] are for 3D only.
 //!
 //! ```
-//! use vnce_core::math::{Camera, Mat4, add, normalize};
+//! use vnce_core::math::{Camera3d, Mat4, add, normalize};
 //!
 //! let model = Mat4::translation([0.0, 0.0, -5.0]) * Mat4::rotation_y(0.5);
 //! let at = model.transform_point([0.0, 0.0, 0.0]);
 //! assert_eq!(at, [0.0, 0.0, -5.0]);
 //!
-//! let camera = Camera::new([0.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, 1.0, 0.0], 16.0 / 9.0);
+//! let camera = Camera3d::new([0.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, 1.0, 0.0], 16.0 / 9.0);
 //! // The point straight ahead lands in the middle of a 160 × 90 picture.
 //! let (x, y, depth) = camera.project(at, 160.0, 90.0).unwrap();
 //! assert!((x - 80.0).abs() < 1e-3 && (y - 45.0).abs() < 1e-3 && depth == 5.0);
@@ -323,11 +323,11 @@ impl Mul for Mat4 {
 
 /// A perspective camera: position, orientation, lens and the picture's aspect ratio.
 ///
-/// It gives the matrices for a renderer ([`Camera::view`], [`Camera::projection`]) and
+/// It gives the matrices for a renderer ([`Camera3d::view`], [`Camera3d::projection`]) and
 /// answers the questions a game asks without them: where a point appears in the picture
-/// ([`Camera::project`]) and which way a picture point looks ([`Camera::ray`]).
+/// ([`Camera3d::project`]) and which way a picture point looks ([`Camera3d::ray`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Camera {
+pub struct Camera3d {
     /// Position.
     pub eye: Vec3,
     /// Unit vector the camera looks along.
@@ -344,7 +344,7 @@ pub struct Camera {
     pub far: f32,
 }
 
-impl Camera {
+impl Camera3d {
     /// Default vertical field of view: 60°.
     pub const FOV_Y: f32 = std::f32::consts::FRAC_PI_3;
     /// Default near clip distance.
@@ -353,7 +353,7 @@ impl Camera {
     pub const FAR: f32 = 1000.0;
 
     /// A camera at `eye` looking along `forward`, rolled so that `up` is up, with the
-    /// default lens ([`Camera::FOV_Y`], [`Camera::NEAR`], [`Camera::FAR`]).
+    /// default lens ([`Camera3d::FOV_Y`], [`Camera3d::NEAR`], [`Camera3d::FAR`]).
     #[must_use]
     pub fn new(eye: Vec3, forward: Vec3, up: Vec3, aspect: f32) -> Self {
         let forward = normalize(forward);
@@ -548,7 +548,7 @@ mod tests {
 
     #[test]
     fn camera_projection_matches_the_matrices() {
-        let camera = Camera::new([10.0, 5.0, 3.0], [0.3, -0.2, -1.0], [0.0, 1.0, 0.0], 1.6)
+        let camera = Camera3d::new([10.0, 5.0, 3.0], [0.3, -0.2, -1.0], [0.0, 1.0, 0.0], 1.6)
             .with_lens(1.05, 0.5, 2400.0);
         let point = [14.0, 2.0, -40.0];
         let (x, y, _) = camera.project(point, 200.0, 100.0).unwrap();

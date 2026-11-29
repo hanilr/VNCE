@@ -173,7 +173,7 @@ impl Look {
 ```
 
 `vnce::vnce_core::math::direction(yaw, pitch)` turns the angles into the camera's
-forward vector for `Camera::new` (chapter 10). Terminals ignore the grab and report no raw
+forward vector for `Camera3d::new` (chapter 10). Terminals ignore the grab and report no raw
 motion; fall back to the pointer's own movement there (`input.drag(MouseButton::Right)`,
 or the change of `mouse_pixel()`), as Glide's orbit camera does.
 

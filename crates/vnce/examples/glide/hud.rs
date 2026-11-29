@@ -8,7 +8,7 @@ use vnce::vnce_game::Emitter;
 use vnce::vnce_raster::{BlendMode, Canvas, Rgba};
 
 use crate::flight::angle_between;
-use crate::math::{Camera, Vec3, sub};
+use crate::math::{Camera3d, Vec3, sub};
 
 /// Size of the instruments in picture pixels per "unit", so they look alike at every
 /// resolution.
@@ -26,7 +26,7 @@ pub fn spark_emitter() -> Emitter {
 }
 
 /// The exhaust trail: points from old to new with their age in seconds, fading out.
-pub fn trail(canvas: &mut Canvas, camera: &Camera, points: &[(Vec3, f32)], max_age: f32) {
+pub fn trail(canvas: &mut Canvas, camera: &Camera3d, points: &[(Vec3, f32)], max_age: f32) {
     let (w, h) = (canvas.width() as f32, canvas.height() as f32);
     canvas.set_blend_mode(BlendMode::Alpha);
     let mut previous: Option<(f32, f32)> = None;
@@ -50,7 +50,7 @@ pub fn trail(canvas: &mut Canvas, camera: &Camera, points: &[(Vec3, f32)], max_a
     }
 }
 
-pub fn sparks(canvas: &mut Canvas, camera: &Camera, sparks: &Emitter) {
+pub fn sparks(canvas: &mut Canvas, camera: &Camera3d, sparks: &Emitter) {
     let (w, h) = (canvas.width() as f32, canvas.height() as f32);
     sparks.draw(canvas, |position| {
         let (x, y, depth) = camera.project(position, w, h)?;
@@ -224,7 +224,7 @@ pub fn radar(
 }
 
 /// An arrow at the edge of the picture pointing to `target` when it is not in view.
-pub fn arrow(canvas: &mut Canvas, camera: &Camera, target: Vec3, color: Rgba) {
+pub fn arrow(canvas: &mut Canvas, camera: &Camera3d, target: Vec3, color: Rgba) {
     let (w, h) = (canvas.width() as f32, canvas.height() as f32);
     if let Some((x, y, _)) = camera.project(target, w, h) {
         if (0.0..w).contains(&x) && (0.0..h).contains(&y) {

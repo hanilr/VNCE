@@ -12,7 +12,7 @@ use std::collections::BinaryHeap;
 use crate::{TileMap, Tileset};
 
 /// A cell of the grid as `(column, row)`.
-pub type Cell = (usize, usize);
+pub type GridPos = (usize, usize);
 
 /// Which neighbors a step can reach.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -43,7 +43,7 @@ const STEPS: [(isize, isize); 8] = [
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Path {
     /// The cells in walking order.
-    pub cells: Vec<Cell>,
+    pub cells: Vec<GridPos>,
     /// The total cost.
     pub cost: u32,
 }
@@ -121,7 +121,7 @@ impl Pathfinder {
     }
 
     /// The neighbor of `cell` by `step`, if it is on the grid.
-    fn neighbor(&self, (x, y): Cell, (dx, dy): (isize, isize)) -> Option<Cell> {
+    fn neighbor(&self, (x, y): GridPos, (dx, dy): (isize, isize)) -> Option<GridPos> {
         let nx = x.checked_add_signed(dx)?;
         let ny = y.checked_add_signed(dy)?;
         (nx < self.width && ny < self.height).then_some((nx, ny))
@@ -129,7 +129,7 @@ impl Pathfinder {
 
     /// The cost estimate from `cell` to `goal` (never more than the real cost when every
     /// step costs at least `min_cost`).
-    fn estimate(&self, (x, y): Cell, (gx, gy): Cell) -> u32 {
+    fn estimate(&self, (x, y): GridPos, (gx, gy): GridPos) -> u32 {
         let (dx, dy) = (x.abs_diff(gx), y.abs_diff(gy));
         let steps = match self.neighbors {
             Neighbors::Four => dx + dy,
@@ -145,15 +145,15 @@ impl Pathfinder {
     /// or `None` if that step is not allowed (a wall, water, a cliff).
     pub fn find(
         &self,
-        from: Cell,
-        to: Cell,
-        mut step: impl FnMut(Cell, Cell) -> Option<u32>,
+        from: GridPos,
+        to: GridPos,
+        mut step: impl FnMut(GridPos, GridPos) -> Option<u32>,
     ) -> Option<Path> {
         let (w, h) = (self.width, self.height);
         if from.0 >= w || from.1 >= h || to.0 >= w || to.1 >= h {
             return None;
         }
-        let index = |(x, y): Cell| y * w + x;
+        let index = |(x, y): GridPos| y * w + x;
         let mut cost = vec![u32::MAX; w * h];
         let mut came = vec![usize::MAX; w * h];
         let mut open = BinaryHeap::new();
@@ -220,11 +220,11 @@ impl Pathfinder {
 pub fn find_on_tilemap(
     map: &TileMap,
     tileset: &Tileset,
-    from: Cell,
-    to: Cell,
+    from: GridPos,
+    to: GridPos,
     neighbors: Neighbors,
 ) -> Option<Path> {
-    let free = |(x, y): Cell| match (i32::try_from(x), i32::try_from(y)) {
+    let free = |(x, y): GridPos| match (i32::try_from(x), i32::try_from(y)) {
         (Ok(x), Ok(y)) => !map.is_solid(tileset, x, y),
         _ => false,
     };
@@ -237,10 +237,10 @@ pub fn find_on_tilemap(
 mod tests {
     use super::*;
 
-    fn grid(rows: &[&str]) -> (Pathfinder, impl Fn(Cell) -> bool) {
+    fn grid(rows: &[&str]) -> (Pathfinder, impl Fn(GridPos) -> bool) {
         let rows: Vec<Vec<u8>> = rows.iter().map(|r| r.as_bytes().to_vec()).collect();
         let finder = Pathfinder::new(rows[0].len(), rows.len());
-        (finder, move |(x, y): Cell| rows[y][x] != b'#')
+        (finder, move |(x, y): GridPos| rows[y][x] != b'#')
     }
 
     #[test]
@@ -299,7 +299,7 @@ mod tests {
     fn costs_and_the_limit() {
         // The middle row is mud (cost 5): going around it is cheaper.
         let rows = ["....", "~~~.", "...."];
-        let cost = |(x, y): Cell| if rows[y].as_bytes()[x] == b'~' { 5 } else { 1 };
+        let cost = |(x, y): GridPos| if rows[y].as_bytes()[x] == b'~' { 5 } else { 1 };
         let finder = Pathfinder::new(4, 3);
         let path = finder.find((0, 0), (0, 2), |_, to| Some(cost(to))).unwrap();
         assert_eq!(path.cost, 6, "{:?}", path.cells); // straight through the mud
@@ -318,7 +318,7 @@ mod tests {
             None
         );
         // Steps can depend on where they come from (a one-way ledge down).
-        let down_only = |a: Cell, b: Cell| (b.1 >= a.1).then_some(1);
+        let down_only = |a: GridPos, b: GridPos| (b.1 >= a.1).then_some(1);
         assert!(finder.find((0, 0), (0, 2), down_only).is_some());
         assert_eq!(finder.find((0, 2), (0, 0), down_only), None);
     }

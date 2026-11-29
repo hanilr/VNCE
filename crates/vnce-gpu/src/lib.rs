@@ -9,7 +9,8 @@
 //! - [`ShaderQuad`]: a full-screen fragment shader from one WGSL function.
 //! - [`MeshRenderer`]: colored 3D meshes with depth testing and anti-aliasing, lit by a
 //!   sun and ambient light ([`Light`]) and faded into distance fog ([`Fog`]), with a
-//!   small [`Mat4`] type (and vector helpers in [`math`]) for transforms and cameras.
+//!   small [`Mat4`] type and [`Camera3d`] (with vector helpers in
+//!   [`vnce_core::math`]) for transforms and cameras.
 //!
 //! The canvas is then shown like any other: with `Frame::draw_image` (real pixels through
 //! Kitty, Sixel or iTerm2, or cells) or `Canvas::render` (cells). Use
@@ -35,14 +36,14 @@
 pub mod color;
 mod error;
 mod gpu;
-pub mod math;
+mod math;
 mod mesh;
 mod shader;
 mod target;
 
 pub use error::GpuError;
 pub use gpu::{Gpu, GpuInfo, GpuOptions, Power};
-pub use math::{Mat4, Vec3};
+pub use math::{Camera3d, Mat4, Vec3};
 pub use mesh::{
     Fog, Light, Mesh, MeshDraw, MeshRenderer, MeshRendererOptions, MeshScene, Vertex, flat_shaded,
 };

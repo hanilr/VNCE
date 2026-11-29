@@ -18,7 +18,7 @@ use crate::course::{self, Course, Layout, RING_RADIUS, Ring, start_point};
 use crate::flight::{self, Craft, MAX_SPEED, MIN_SPEED, Stick};
 use crate::hud;
 use crate::math::{
-    Camera, Mat4, Vec3, add, add_scaled, cross, direction, dot, flat_distance, lerp, normalize,
+    Camera3d, Mat4, Vec3, add, add_scaled, cross, direction, dot, flat_distance, lerp, normalize,
     scale, sub,
 };
 use crate::models::RingKind;
@@ -571,7 +571,7 @@ impl Play {
     }
 
     /// The camera for a picture of `aspect` (width / height).
-    fn camera(&self, aspect: f32) -> Camera {
+    fn camera(&self, aspect: f32) -> Camera3d {
         let craft = &self.craft;
         match self.camera {
             CameraKind::Chase => {
@@ -703,7 +703,7 @@ impl Play {
 
     /// The trail, sparks, speed lines and flash, and (when flying) the instruments, drawn
     /// with the camera of the picture they go over.
-    fn draw_overlays(&self, canvas: &mut Canvas, shown: &Camera) {
+    fn draw_overlays(&self, canvas: &mut Canvas, shown: &Camera3d) {
         let shown = *shown;
         let points: Vec<(Vec3, f32)> = self.trail.iter().copied().collect();
         hud::trail(canvas, &shown, &points, TRAIL_TIME);

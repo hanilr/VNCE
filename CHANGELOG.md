@@ -23,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `PixelMode`, `Quality`, `kitty::Compression`, `FpsLimit`, `ConfigError`, `RunError`,
   `GraphicsProtocol`, `GraphicsMode`, `KeyCode`, `KeyEventKind`, `ImageView`,
   `BorderType`, `Constraint` and `WindowSize`.
+- One name for one thing: the 3D perspective camera `vnce_core::math::Camera` is
+  `Camera3d` (`vnce_game::Camera` stays the 2D camera), the path finder's grid cell
+  `vnce_game::path::Cell` is `GridPos` (also at the crate root), and the `vnce_gpu::math`
+  module is gone: the math lives in `vnce_core::math`, and `vnce_gpu` re-exports
+  `Camera3d`, `Mat4` and `Vec3`.
 
 ## [0.6.0] - 2026-11-29
 

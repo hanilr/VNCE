@@ -190,7 +190,7 @@ converted through the same pixel modes. Enabled with a `gpu` feature flag.
   a small `Mat4` type and vector helpers. Users can
   also write their own `wgpu` passes; the `wgpu` crate is re-exported.
 - The math (`Mat4`, `Vec3`) lives in `vnce_core::math`, so CPU renderers and game code
-  without the `gpu` feature use the same types; `vnce_gpu::math` re-exports it. The
+  without the `gpu` feature use the same types; `vnce_gpu` re-exports `Camera3d`, `Mat4` and `Vec3`. The
   uniforms store `Mat4::cols`, since `vnce-core` does not depend on `bytemuck`.
 - A process has one GPU device (`Gpu::new` returns it once it exists). A native window
   that draws with it marks it, and `RenderTarget::show` then hands the texture to the

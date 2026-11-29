@@ -313,7 +313,7 @@ fn shade(uv: vec2<f32>, time: f32, resolution: vec2<f32>) -> vec4<f32> {{
     not(feature = "gpu"),
     allow(dead_code, reason = "the GPU renderer uses it")
 )]
-pub fn screen_params(camera: &crate::math::Camera, phase: f32) -> [[f32; 4]; 4] {
+pub fn screen_params(camera: &crate::math::Camera3d, phase: f32) -> [[f32; 4]; 4] {
     let tan = (crate::math::FOV_Y / 2.0).tan();
     let right = crate::math::scale(camera.right(), tan * camera.aspect);
     let up = crate::math::scale(camera.up, tan);

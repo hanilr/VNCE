@@ -11,7 +11,7 @@ use std::time::Instant;
 
 use vnce::vnce_raster::{BlendMode, Canvas, Rgba};
 
-use crate::math::{Camera, Mat4, NEAR, Vec3, dot, length, sub};
+use crate::math::{Camera3d, Mat4, NEAR, Vec3, dot, length, sub};
 use crate::models::{RingKind, Tri, craft, ring, shadow};
 use crate::sky::{self, Daylight};
 use crate::terrain::{CHUNK_SIZE, Chunk, ChunkCache, ChunkGeometry, Terrain, chunk_center};
@@ -34,7 +34,7 @@ pub struct Object {
 /// Everything to draw in one picture besides the terrain.
 #[derive(Debug, Clone)]
 pub struct View {
-    pub camera: Camera,
+    pub camera: Camera3d,
     pub light: Daylight,
     pub objects: Vec<Object>,
     /// Seconds, for the clouds.
@@ -213,7 +213,7 @@ impl Renderer {
     }
 
     /// Builds every chunk around `camera` at once (before a flight starts).
-    pub fn warm_up(&mut self, terrain: &Terrain, camera: &Camera) {
+    pub fn warm_up(&mut self, terrain: &Terrain, camera: &Camera3d) {
         self.forget_other_terrain(terrain);
         #[cfg(feature = "gpu")]
         if self.using_gpu() {
@@ -238,7 +238,7 @@ impl Renderer {
 
     /// Draws `view` into the canvas at `width` × `height` and returns the camera the
     /// picture was taken with (the GPU's picture is one frame old).
-    pub fn render(&mut self, terrain: &Terrain, view: &View, width: u32, height: u32) -> Camera {
+    pub fn render(&mut self, terrain: &Terrain, view: &View, width: u32, height: u32) -> Camera3d {
         let start = Instant::now();
         self.forget_other_terrain(terrain);
         if (self.canvas.width(), self.canvas.height()) != (width, height) {
@@ -304,7 +304,7 @@ impl Renderer {
         view: &View,
         width: u32,
         height: u32,
-    ) -> Option<Camera> {
+    ) -> Option<Camera3d> {
         let gpu = self.gpu.as_mut().filter(|_| self.use_gpu)?;
         let (camera, stats) = gpu.render(
             terrain,
@@ -331,14 +331,19 @@ impl Renderer {
         _view: &View,
         _width: u32,
         _height: u32,
-    ) -> Option<Camera> {
+    ) -> Option<Camera3d> {
         None
     }
 }
 
 /// Fills `canvas` with the sky seen by `camera`, under the premultiplied picture `over`
 /// (pixels with alpha below 255 let the sky through), or alone without one.
-pub fn compose_sky(canvas: &mut Canvas, panorama: &Canvas, camera: &Camera, over: Option<&Canvas>) {
+pub fn compose_sky(
+    canvas: &mut Canvas,
+    panorama: &Canvas,
+    camera: &Camera3d,
+    over: Option<&Canvas>,
+) {
     let (width, height) = (canvas.width(), canvas.height());
     if width == 0 || height == 0 {
         return;
@@ -445,7 +450,7 @@ impl CpuRenderer {
         }
     }
 
-    fn build(&mut self, terrain: &Terrain, camera: &Camera, budget: usize) {
+    fn build(&mut self, terrain: &Terrain, camera: &Camera3d, budget: usize) {
         self.chunks
             .update(camera.eye, camera.forward, budget, |key| {
                 let geometry = terrain.chunk(key, 2, true);
@@ -529,7 +534,7 @@ struct Projector {
 }
 
 impl Projector {
-    fn new(camera: &Camera, size: (f32, f32), light: &Daylight, fog: (f32, f32)) -> Self {
+    fn new(camera: &Camera3d, size: (f32, f32), light: &Daylight, fog: (f32, f32)) -> Self {
         let tan = (crate::math::FOV_Y / 2.0).tan();
         Self {
             view: camera.view(),
@@ -639,7 +644,7 @@ mod gpu {
     use vnce::vnce_term::ExternalImage;
 
     use super::{Models, Stats, View, compose_sky};
-    use crate::math::{Camera, Mat4};
+    use crate::math::{Camera3d, Mat4};
     use crate::models::Tri;
     use crate::sky::{self, GPU_PANORAMA};
     use crate::terrain::{CHUNK_SIZE, Chunk, ChunkCache, Terrain};
@@ -659,8 +664,8 @@ mod gpu {
         target: RenderTarget,
         image: Canvas,
         /// The camera of the picture being rendered, and of the one in `image`.
-        pending: Option<Camera>,
-        image_camera: Option<Camera>,
+        pending: Option<Camera3d>,
+        image_camera: Option<Camera3d>,
         pub chunks: ChunkCache<Mesh>,
         models: Vec<(super::Model, Mesh)>,
         sky: ShaderQuad,
@@ -726,7 +731,7 @@ mod gpu {
             }
         }
 
-        pub fn build(&mut self, terrain: &Terrain, camera: &Camera, budget: usize) {
+        pub fn build(&mut self, terrain: &Terrain, camera: &Camera3d, budget: usize) {
             let gpu = &self.gpu;
             self.chunks
                 .update(camera.eye, camera.forward, budget, |key| {
@@ -840,7 +845,7 @@ mod gpu {
             budget: usize,
             cpu_panorama: &mut Canvas,
             canvas: &mut Canvas,
-        ) -> (Camera, Stats) {
+        ) -> (Camera3d, Stats) {
             let camera = view.camera;
             let light = &view.light;
             let stats = self.draw_meshes(terrain, view, width, height, budget);

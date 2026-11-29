@@ -7,7 +7,7 @@
 //! module adds what only Glide needs: its lens and distances on the ground.
 
 pub use vnce::vnce_core::math::{
-    Camera, Mat4, Vec3, add, add_scaled, cross, direction, dot, length, lerp, normalize, rotate,
+    Camera3d, Mat4, Vec3, add, add_scaled, cross, direction, dot, length, lerp, normalize, rotate,
     scale, sub,
 };
 
@@ -23,8 +23,8 @@ pub const FAR: f32 = 2400.0;
 
 /// A camera at `eye` looking along `forward`, rolled so that `up` is up, with Glide's lens
 /// ([`FOV_Y`], [`NEAR`], [`FAR`]).
-pub fn camera(eye: Vec3, forward: Vec3, up: Vec3, aspect: f32) -> Camera {
-    Camera::new(eye, forward, up, aspect).with_lens(FOV_Y, NEAR, FAR)
+pub fn camera(eye: Vec3, forward: Vec3, up: Vec3, aspect: f32) -> Camera3d {
+    Camera3d::new(eye, forward, up, aspect).with_lens(FOV_Y, NEAR, FAR)
 }
 
 #[cfg(test)]

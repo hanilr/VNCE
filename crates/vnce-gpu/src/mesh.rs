@@ -5,8 +5,8 @@ use bytemuck::Zeroable as _;
 use vnce_raster::Rgba;
 use wgpu::util::DeviceExt;
 
-use crate::math::{cross, dot, normalize, sub};
 use crate::{Gpu, Mat4, RenderTarget, Vec3, color};
+use vnce_core::math::{cross, dot, normalize, sub};
 
 const SHADER: &str = "
 struct Draw {

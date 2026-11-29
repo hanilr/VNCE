@@ -5,6 +5,6 @@
 //!
 //! The types and functions live in [`vnce_core::math`], so code without the GPU (a CPU
 //! renderer, game logic) uses the same [`Mat4`] and [`Vec3`]; this module re-exports
-//! them, so `vnce_gpu::math` and `vnce_gpu::{Mat4, Vec3}` keep working.
+//! the ones the GPU crate's API uses, so `vnce_gpu::{Camera3d, Mat4, Vec3}` work too.
 
-pub use vnce_core::math::*;
+pub use vnce_core::math::{Camera3d, Mat4, Vec3};

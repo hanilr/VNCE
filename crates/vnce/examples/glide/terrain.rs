@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use vnce::vnce_game::Rng;
 use vnce::vnce_raster::Rgba;
 
-use crate::math::{Camera, FAR, Mat4, Vec3, dot, flat_distance, sub};
+use crate::math::{Camera3d, FAR, Mat4, Vec3, dot, flat_distance, sub};
 use crate::models::{PropKind, Tri, prop};
 
 /// Meters between two grid points.
@@ -410,7 +410,7 @@ impl<T> ChunkCache<T> {
     /// The chunks the camera can see, with their keys.
     pub fn visible<'a>(
         &'a self,
-        camera: &'a Camera,
+        camera: &'a Camera3d,
     ) -> impl Iterator<Item = (ChunkKey, &'a T)> + 'a {
         let reach = self.radius * CHUNK_SIZE;
         self.chunks.iter().filter_map(move |(&key, chunk)| {
@@ -427,7 +427,7 @@ impl<T> ChunkCache<T> {
 }
 
 /// Whether a sphere is (at least partly) inside the camera's view.
-pub fn camera_sees(camera: &Camera, center: Vec3, radius: f32) -> bool {
+pub fn camera_sees(camera: &Camera3d, center: Vec3, radius: f32) -> bool {
     let offset = sub(center, camera.eye);
     let depth = dot(offset, camera.forward);
     if depth < -radius || depth > FAR + radius {
