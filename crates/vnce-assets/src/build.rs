@@ -4,7 +4,7 @@
 //!
 //! ```toml
 //! [build-dependencies]
-//! vnce-assets = "0.4"
+//! vnce-assets = "0.5"
 //! ```
 //!
 //! In its `build.rs`, pack a folder:

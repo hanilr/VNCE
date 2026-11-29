@@ -11,7 +11,7 @@ terminal, rendered on the **CPU** or the **GPU**.
 
 It is part of the **Variation** ecosystem.
 
-> **Status:** early development, version 0.4 (Phase 27: core types, terminal layer, game
+> **Status:** early development, version 0.5 (Phase 27: core types, terminal layer, game
 > loop, pixel graphics, terminal graphics protocols, GPU rendering with light and fog,
 > widgets, game building blocks, audio, a tutorial, an optimization pass, the showcase
 > games Relay, Isle and Glide, a native window backend, a game toolkit with math, tweens,
@@ -23,7 +23,7 @@ It is part of the **Variation** ecosystem.
 
 ```toml
 [dependencies]
-vnce = "0.4"
+vnce = "0.5"
 ```
 
 ```rust,no_run
@@ -64,7 +64,7 @@ For assets, `vnce_assets::Assets` loads pictures (PNG, QOI), sounds (WAV, OGG, w
 it, or from the binary itself (`vnce_assets::embed!()` with a build script), and
 `Assets::discover("assets")` picks the folder or the pack without code changes.
 
-For GPU rendering, enable the `gpu` feature (`vnce = { version = "0.4",
+For GPU rendering, enable the `gpu` feature (`vnce = { version = "0.5",
 features = ["gpu"] }`): `vnce_gpu` renders with `wgpu` (Vulkan, DX12, Metal or OpenGL, with a
 software fallback) into a `RenderTarget` that is read back into a canvas and shown like any
 other image. It comes with a full-screen shader helper (`ShaderQuad`) and a 3D mesh renderer
