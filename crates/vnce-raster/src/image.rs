@@ -1,10 +1,15 @@
 //! Loading images into a [`Canvas`] (PNG, behind the `png` feature).
 
 use std::fmt;
-use std::io::{self, Cursor};
+use std::io;
+#[cfg(feature = "png")]
+use std::io::Cursor;
+#[cfg(feature = "png")]
 use std::path::Path;
 
+#[cfg(feature = "png")]
 use crate::canvas::Canvas;
+#[cfg(feature = "png")]
 use crate::color::Rgba;
 
 /// An error while loading an image.
@@ -40,6 +45,7 @@ impl From<io::Error> for ImageError {
     }
 }
 
+#[cfg(feature = "png")]
 impl From<png::DecodingError> for ImageError {
     fn from(error: png::DecodingError) -> Self {
         match error {
@@ -49,6 +55,7 @@ impl From<png::DecodingError> for ImageError {
     }
 }
 
+#[cfg(feature = "png")]
 impl Canvas {
     /// Decodes a PNG image.
     ///
@@ -138,6 +145,7 @@ impl Canvas {
     }
 }
 
+#[cfg(feature = "png")]
 fn encoding_error(error: png::EncodingError) -> ImageError {
     match error {
         png::EncodingError::IoError(error) => ImageError::Io(error),
@@ -145,6 +153,7 @@ fn encoding_error(error: png::EncodingError) -> ImageError {
     }
 }
 
+#[cfg(feature = "png")]
 #[cfg(test)]
 mod tests {
     use super::*;

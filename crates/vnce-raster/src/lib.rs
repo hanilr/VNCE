@@ -21,7 +21,6 @@ pub mod canvas;
 pub mod color;
 mod draw;
 pub mod font;
-#[cfg(feature = "png")]
 pub mod image;
 pub mod mode;
 pub mod protocol;
@@ -31,6 +30,5 @@ pub use color::{BlendMode, Rgba};
 #[cfg(feature = "ttf")]
 pub use font::ttf::{FontData, GlyphBitmap, LineMetrics, TtfFace};
 pub use font::{Font, FontError};
-#[cfg(feature = "png")]
 pub use image::ImageError;
 pub use mode::{ParsePixelModeError, PixelMode, Quality, RenderOptions, block_pattern};

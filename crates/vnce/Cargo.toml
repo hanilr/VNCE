@@ -28,20 +28,24 @@ vnce-gpu = { workspace = true, optional = true }
 vnce-ui = { workspace = true, optional = true }
 vnce-game = { workspace = true, optional = true }
 vnce-audio = { workspace = true, optional = true }
+vnce-assets = { workspace = true, optional = true }
 vnce-window = { workspace = true, optional = true }
 
 [features]
-default = ["ui", "game"]
+default = ["ui", "game", "assets"]
 # Widgets (`vnce::vnce_ui`): layout, text, blocks, gauges, lists. Light, on by default.
 ui = ["dep:vnce-ui"]
 # Game building blocks (`vnce::vnce_game`): key bindings, collision, sprites, tile maps,
 # camera, scenes. Light, on by default.
 game = ["dep:vnce-game"]
+# Assets by name (`vnce::vnce_assets`): pictures, sounds and text from a folder, a pack file
+# or the binary, with hot reload. Light, on by default.
+assets = ["dep:vnce-assets"]
 # Sound (`vnce::vnce_audio`): mixer, WAV, synthesis and playback with cpal. Off by default:
 # on Linux it needs the ALSA development files (`libasound2-dev` / `alsa-lib-devel`).
-audio = ["dep:vnce-audio"]
+audio = ["dep:vnce-audio", "vnce-assets?/audio"]
 # OGG Vorbis decoding for `vnce_audio`.
-ogg = ["audio", "vnce-audio/ogg"]
+ogg = ["audio", "vnce-audio/ogg", "vnce-assets?/ogg"]
 # Bitmap fonts rasterized from TrueType and OpenType fonts (`vnce_raster::Font::from_ttf`),
 # for text in any script on a canvas. Pure Rust.
 ttf = ["vnce-raster/ttf"]

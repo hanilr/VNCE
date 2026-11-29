@@ -2290,6 +2290,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 name = "vnce"
 version = "0.3.2"
 dependencies = [
+ "vnce-assets",
  "vnce-audio",
  "vnce-core",
  "vnce-game",
@@ -2299,6 +2300,15 @@ dependencies = [
  "vnce-term",
  "vnce-ui",
  "vnce-window",
+]
+
+[[package]]
+name = "vnce-assets"
+version = "0.3.2"
+dependencies = [
+ "miniz_oxide 0.8.9",
+ "vnce-audio",
+ "vnce-raster",
 ]
 
 [[package]]

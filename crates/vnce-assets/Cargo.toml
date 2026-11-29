@@ -1,0 +1,39 @@
+[package]
+name = "vnce-assets"
+description = "Assets for the Variation CLI Engine: pictures, sounds and text by name, from a folder, a pack file or the binary, with hot reload."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/vnce-assets"
+readme = "../../README.md"
+keywords = ["terminal", "game", "gamedev", "assets", "hot-reload"]
+categories = ["command-line-interface", "game-development", "game-engines"]
+
+[lib]
+name = "vnce_assets"
+
+[lints]
+workspace = true
+
+[features]
+default = ["png"]
+# PNG pictures (pure Rust). QOI pictures need no feature.
+png = ["vnce-raster/png"]
+# Sounds by name (`Assets::sound`): WAV, and OGG Vorbis with `ogg`. It only decodes; it
+# does not turn on audio output.
+audio = ["dep:vnce-audio"]
+# OGG Vorbis sounds (pure Rust).
+ogg = ["audio", "vnce-audio/ogg"]
+
+[dependencies]
+miniz_oxide.workspace = true
+# Without its default `output` feature: the store only decodes sounds.
+vnce-audio = { path = "../vnce-audio", version = "0.3.2", optional = true, default-features = false }
+vnce-raster.workspace = true
+
+# docs.rs documents every optional feature.
+[package.metadata.docs.rs]
+all-features = true

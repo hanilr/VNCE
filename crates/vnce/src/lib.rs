@@ -34,6 +34,11 @@ pub use vnce_ui;
 #[cfg(feature = "game")]
 pub use vnce_game;
 
+/// Assets by name: pictures, sounds and text loaded once and shared, from a folder, a pack
+/// file or the binary, with hot reload. Enabled by default (feature `assets`).
+#[cfg(feature = "assets")]
+pub use vnce_assets;
+
 /// Sound: a mixer, WAV (and OGG with the `ogg` feature) decoding, sound effects and tunes
 /// generated in code, and playback on the default device. Requires the `audio` feature.
 #[cfg(feature = "audio")]
