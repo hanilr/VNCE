@@ -417,7 +417,7 @@ an `FpsOverlay` for debugging.
    [`plans/2026-11-25-phase-23-assets-and-sounds.md`](plans/2026-11-25-phase-23-assets-and-sounds.md).
 24. **Phase 24 (planned):** Mobile platforms (Android and iOS) — see
    [`plans/2026-11-25-phase-24-mobile.md`](plans/2026-11-25-phase-24-mobile.md).
-25. **Phase 25 (planned, research):** Higher bit depths and sample rates for sound — see
+25. **Phase 25 (research done, decision open):** Higher bit depths and sample rates for sound — see
    [`plans/2026-11-25-phase-25-high-resolution-audio.md`](plans/2026-11-25-phase-25-high-resolution-audio.md).
 26. **Phase 26 (planned):** The VNCE logo as the default icon — see
    [`plans/2026-11-25-phase-26-default-icon.md`](plans/2026-11-25-phase-26-default-icon.md).
