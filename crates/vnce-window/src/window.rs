@@ -212,6 +212,8 @@ struct State {
     buttons: [bool; 5],
     /// Whether the game grabbed the pointer (raw motion is then reported).
     grabbed: bool,
+    /// The finger that acts as the left mouse button on phones.
+    primary_touch: Option<u64>,
     /// Frames shown so far, and a picture to save of one of them (see
     /// [`WindowOptions::screenshot`]).
     presented: u64,
@@ -378,6 +380,50 @@ impl State {
         }
     }
 
+    /// A finger touched, moved or left the screen. With `emulate_mouse` (phones, which
+    /// have no mouse) the first finger also presses, drags and releases the left button.
+    fn touch(&mut self, touch: &winit::event::Touch, emulate_mouse: bool) {
+        use vnce_term::{TouchEvent, TouchPhase};
+        use winit::event::TouchPhase as Phase;
+
+        let (x, y) = (touch.location.x, touch.location.y);
+        let pixel = self.grid_pixel(x, y);
+        let (column, row) = self.cell_at(x, y);
+        let phase = match touch.phase {
+            Phase::Started => TouchPhase::Started,
+            Phase::Moved => TouchPhase::Moved,
+            Phase::Ended => TouchPhase::Ended,
+            Phase::Cancelled => TouchPhase::Cancelled,
+        };
+        self.events.push_back(Event::Touch(TouchEvent::new(
+            touch.id, phase, column, row, pixel,
+        )));
+        if !emulate_mouse {
+            return;
+        }
+        let primary = self.primary_touch == Some(touch.id);
+        let kind = match phase {
+            TouchPhase::Started if self.primary_touch.is_none() => {
+                self.primary_touch = Some(touch.id);
+                self.mouse = Some((column, row));
+                self.pointer = Some(pixel);
+                self.mouse_event(MouseEventKind::Moved);
+                self.buttons[MouseButton::Left.index()] = true;
+                MouseEventKind::Down(MouseButton::Left)
+            }
+            TouchPhase::Moved if primary => MouseEventKind::Drag(MouseButton::Left),
+            TouchPhase::Ended | TouchPhase::Cancelled if primary => {
+                self.primary_touch = None;
+                self.buttons[MouseButton::Left.index()] = false;
+                MouseEventKind::Up(MouseButton::Left)
+            }
+            _ => return,
+        };
+        self.mouse = Some((column, row));
+        self.pointer = Some(pixel);
+        self.mouse_event(kind);
+    }
+
     /// A mouse button pressed or released.
     fn mouse_button(&mut self, state: ElementState, button: winit::event::MouseButton) {
         let button = match button {
@@ -507,6 +553,11 @@ impl State {
             WindowEvent::CursorLeft { .. } => self.mouse_event(MouseEventKind::Left),
             WindowEvent::MouseInput { state, button, .. } => self.mouse_button(state, button),
             WindowEvent::MouseWheel { delta, .. } => self.wheel(delta),
+            // Phones have no mouse: the first finger acts as one. Desktop systems turn
+            // touches into mouse events themselves.
+            WindowEvent::Touch(touch) => {
+                self.touch(&touch, cfg!(any(target_os = "android", target_os = "ios")));
+            }
             _ => {}
         }
     }
@@ -953,6 +1004,7 @@ fn gpu_state(window: &Arc<Window>, options: &WindowOptions) -> Result<State, Str
         pointer: None,
         buttons: [false; 5],
         grabbed: false,
+        primary_touch: None,
         presented: 0,
         screenshot: options.screenshot.clone(),
         pads: Gamepads::empty(),

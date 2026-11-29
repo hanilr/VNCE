@@ -49,6 +49,10 @@ pub enum Event {
     /// A gamepad was connected or disconnected, or a button or axis changed. Only native
     /// windows send it (terminals cannot read gamepads).
     Gamepad(GamepadEvent),
+    /// A finger touched, moved on or left the screen (phones and tablets, and touch
+    /// screens). Only native windows send it; on phones the first finger also acts as the
+    /// left mouse button, so click interfaces work unchanged.
+    Touch(TouchEvent),
     /// Text from the input method (IME) of languages typed through one, such as Chinese,
     /// Japanese and Korean. Only native windows send it, after the game turned the input
     /// method on with `Context::set_ime`; in a terminal, the terminal's own input method
@@ -363,6 +367,54 @@ impl MouseEvent {
         self.pixel = Some((x, y));
         self
     }
+}
+
+/// A finger on a touch screen (see [`Event::Touch`]).
+///
+/// New fields may be added in later versions; build events with [`TouchEvent::new`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct TouchEvent {
+    /// Which finger: the same number from its touch until it leaves the screen.
+    pub id: u64,
+    /// What it did.
+    pub phase: TouchPhase,
+    /// The cell under the finger.
+    pub column: u16,
+    /// The row under the finger.
+    pub row: u16,
+    /// The finger in pixels of the text area.
+    pub pixel: (u32, u32),
+}
+
+impl TouchEvent {
+    /// A touch event.
+    #[must_use]
+    pub const fn new(id: u64, phase: TouchPhase, column: u16, row: u16, pixel: (u32, u32)) -> Self {
+        Self {
+            id,
+            phase,
+            column,
+            row,
+            pixel,
+        }
+    }
+}
+
+/// What a finger did (see [`TouchEvent`]).
+///
+/// New phases may be added in later versions, so a `match` needs a `_` arm.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum TouchPhase {
+    /// It touched the screen.
+    Started,
+    /// It moved on the screen.
+    Moved,
+    /// It left the screen.
+    Ended,
+    /// The system took the touch away (for example for a gesture of its own).
+    Cancelled,
 }
 
 /// The kind of a mouse event.

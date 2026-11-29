@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use vnce_core::Position;
-use vnce_term::input::{MouseButton, MouseEvent, MouseEventKind};
+use vnce_term::input::{MouseButton, MouseEvent, MouseEventKind, TouchEvent, TouchPhase};
 use vnce_term::{
     Event, GamepadAxis, GamepadButton, GamepadEventKind, GamepadId, KeyCode, KeyEventKind,
     KeyModifiers,
@@ -41,6 +41,22 @@ pub struct Drag {
     pub cells: (i32, i32),
     /// How far the pointer is from the start, in pixels, when both are known.
     pub pixels: Option<(i32, i32)>,
+}
+
+/// A finger on the screen (see [`InputState::touches`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct Touch {
+    /// Which finger (the same while it stays on the screen).
+    pub id: u64,
+    /// The cell under it now.
+    pub cell: Position,
+    /// The pixel under it now.
+    pub pixel: (u32, u32),
+    /// The cell where it touched the screen.
+    pub start: Position,
+    /// The pixel where it touched the screen.
+    pub start_pixel: (u32, u32),
 }
 
 /// Where a held button was pressed, and whether the pointer moved off since.
@@ -136,6 +152,8 @@ pub struct InputState {
     clicks: [Option<Click>; BUTTONS],
     /// Smooth scrolling not yet turned into whole steps, in 1/120 steps.
     scroll_rest: (i32, i32),
+    /// The fingers on the screen, in the order they touched it.
+    touches: Vec<Touch>,
     /// Connected gamepads by id.
     pads: BTreeMap<GamepadId, Gamepad>,
 }
@@ -212,6 +230,7 @@ impl InputState {
             presses: [None; BUTTONS],
             clicks: [None; BUTTONS],
             scroll_rest: (0, 0),
+            touches: Vec::new(),
             pads: BTreeMap::new(),
         }
     }
@@ -344,6 +363,19 @@ impl InputState {
     #[must_use]
     pub fn scroll_exact(&self) -> (f32, f32) {
         self.current.scroll_exact
+    }
+
+    /// The fingers on the screen now, in the order they touched it (touch screens in a
+    /// native window). For on-screen controls and gestures; the first finger also moves
+    /// the mouse on phones.
+    pub fn touches(&self) -> impl Iterator<Item = &Touch> + '_ {
+        self.touches.iter()
+    }
+
+    /// The finger `id`, while it is on the screen.
+    #[must_use]
+    pub fn touch(&self, id: u64) -> Option<&Touch> {
+        self.touches.iter().find(|touch| touch.id == id)
     }
 
     /// Raw mouse motion since the previous update, in the device's units, while a native
@@ -518,6 +550,7 @@ impl InputState {
                 }
             }
             Event::Mouse(mouse) => self.handle_mouse(mouse, now),
+            Event::Touch(touch) => self.handle_touch(touch),
             Event::FocusLost => self.release_all(),
             Event::Gamepad(pad) => self.handle_gamepad(pad.id, &pad.kind),
             // Resizes, focus gains, pastes, closing and later kinds of events change no
@@ -598,6 +631,30 @@ impl InputState {
         }
     }
 
+    fn handle_touch(&mut self, event: &TouchEvent) {
+        let cell = Position::new(event.column, event.row);
+        match event.phase {
+            TouchPhase::Started => {
+                self.touches.retain(|touch| touch.id != event.id);
+                self.touches.push(Touch {
+                    id: event.id,
+                    cell,
+                    pixel: event.pixel,
+                    start: cell,
+                    start_pixel: event.pixel,
+                });
+            }
+            TouchPhase::Moved => {
+                if let Some(touch) = self.touches.iter_mut().find(|t| t.id == event.id) {
+                    touch.cell = cell;
+                    touch.pixel = event.pixel;
+                }
+            }
+            // Ended, cancelled and later phases: the finger is gone.
+            _ => self.touches.retain(|touch| touch.id != event.id),
+        }
+    }
+
     /// Adds whole scroll steps.
     fn scroll_steps(&mut self, x: i32, y: i32) {
         self.pending.scroll.0 += x;
@@ -621,6 +678,7 @@ impl InputState {
             }
         }
         self.presses = [None; BUTTONS];
+        self.touches.clear();
         self.modifiers = KeyModifiers::NONE;
     }
 
@@ -1029,5 +1087,32 @@ mod tests {
         );
         assert_eq!(input.mouse_motion(), (0, 0));
         assert!(!input.mouse_inside());
+    }
+
+    #[test]
+    fn fingers_are_followed_until_they_leave() {
+        use vnce_term::{TouchEvent, TouchPhase};
+        let t = Instant::now();
+        let mut input = InputState::new(true, MS * 500);
+        let touch =
+            |id, phase, column, x| Event::Touch(TouchEvent::new(id, phase, column, 2, (x, 40)));
+        input.handle_event(&touch(7, TouchPhase::Started, 1, 10), t);
+        input.handle_event(&touch(9, TouchPhase::Started, 5, 50), t);
+        input.handle_event(&touch(7, TouchPhase::Moved, 3, 30), t);
+        let ids: Vec<u64> = input.touches().map(|f| f.id).collect();
+        assert_eq!(ids, [7, 9]);
+        let first = input.touch(7).expect("finger 7");
+        assert_eq!(
+            (first.start, first.cell),
+            (Position::new(1, 2), Position::new(3, 2))
+        );
+        assert_eq!((first.start_pixel, first.pixel), ((10, 40), (30, 40)));
+        input.handle_event(&touch(7, TouchPhase::Ended, 3, 30), t);
+        input.handle_event(&touch(9, TouchPhase::Cancelled, 5, 50), t);
+        assert_eq!(input.touches().count(), 0);
+        // Losing the focus lifts every finger.
+        input.handle_event(&touch(1, TouchPhase::Started, 0, 0), t);
+        input.release_all();
+        assert!(input.touch(1).is_none());
     }
 }
