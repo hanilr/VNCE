@@ -25,7 +25,8 @@ overview, the showcases and every example.
 > games Relay, Isle and Glide, a native window backend, a game toolkit with math, tweens,
 > particles and path finding, gamepads with window control, a second optimization pass,
 > text in every language, assets by name with packs and hot reload, cleaner sound
-> resampling, the VNCE icon, and a precise mouse). The API is not stable yet.
+> resampling, the VNCE icon, a precise mouse, and Android with touch controls). The API
+> is not stable yet.
 
 ## Usage
 

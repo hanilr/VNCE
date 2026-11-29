@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Android (Phase 24): `vnce::android::run` and `vnce_window::android::{run, open}` run a
+  game from an app's `android_main` (winit's native activity, for Android targets only);
+  the GPU surface is dropped in the background and made again when the app returns;
+  save files go to the app's folder (`vnce_game::set_data_root`).
+- Touch: `Event::Touch` (`TouchEvent`, `TouchPhase`), `InputState::touches` / `touch`
+  (`Touch`); on phones the first finger also acts as the left mouse button.
+- `vnce_ui::TouchControls`: a d-pad and buttons drawn over the game that act as a
+  gamepad (`TOUCH_PAD`); `Context::feed_event` gives their events to the input state.
+- `mobile/android`: a small game packed as an Android app (Gradle, `cargo-ndk`), built
+  into a debug APK by CI; a "Phones and tablets" section in the shipping guide; touch in
+  the tutorial's chapter 12. The platformer shows on-screen controls at the first touch.
+- CI checks the Android and iOS builds.
+
+### Changed
+
+- On iOS the engine compiles, and opening a window returns an error (iOS needs an event
+  loop that never returns, which the engine does not use yet).
+
 ## [0.5.1] - 2026-11-29
 
 ### Added

@@ -31,7 +31,7 @@ The engine is **cross-platform** and targets:
 | `vnce-game`    | `vnce_game`    | Key bindings, collision, sprites, tile maps, camera, scenes, timers, tweens, particles, path finding, random numbers, save files. | Phase 8, 11, 19 |
 | `vnce-audio`   | `vnce_audio`   | Mixer, WAV / OGG decoding, sound synthesis, playback with `cpal`.    | Phase 9    |
 | `vnce-assets`  | `vnce_assets`  | Pictures, sounds and text by name from a folder, a pack or the binary; hot reload. | Phase 23 |
-| `vnce-window`  | `vnce_window`  | Native window: cells and images drawn with `wgpu`, `winit` events.   | Phase 18, 20, 22, 26, 27 |
+| `vnce-window`  | `vnce_window`  | Native window: cells and images drawn with `wgpu`, `winit` events.   | Phase 18, 20, 22, 24, 26, 27 |
 | `vnce`         | `vnce`         | Public facade; re-exports the crates above behind feature flags.     | Phase 1    |
 
 Package names use the `vnce-` prefix (`vnce` is short for Variation CLI Engine); every crate
@@ -433,7 +433,7 @@ an `FpsOverlay` for debugging.
    [`plans/2026-11-25-phase-22-every-language.md`](plans/2026-11-25-phase-22-every-language.md).
 23. **Phase 23:** Assets and sounds — see
    [`plans/2026-11-25-phase-23-assets-and-sounds.md`](plans/2026-11-25-phase-23-assets-and-sounds.md).
-24. **Phase 24 (planned):** Mobile platforms (Android and iOS) — see
+24. **Phase 24:** Mobile platforms (Android; iOS compiled only) — see
    [`plans/2026-11-25-phase-24-mobile.md`](plans/2026-11-25-phase-24-mobile.md).
 25. **Phase 25:** Higher bit depths and sample rates for sound: research, then exact fades,
    sinc resampling and 64-bit float WAV — see

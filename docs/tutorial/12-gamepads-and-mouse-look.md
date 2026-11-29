@@ -101,6 +101,36 @@ fn crashed(ctx: &Context) {
 }
 ```
 
+## Touch screens
+
+On phones and tablets (and touch screens in a window), `ctx.input().touches()` lists the
+fingers on the screen with the cell and pixel under each. On phones the first finger also
+acts as the left mouse button, so menus and tap-to-move (Isle's walking) work as they
+are. For games played with a pad, `TouchControls` draws a d-pad and buttons over the game
+and turns the fingers on them into a gamepad's buttons; feed its events to the input
+state and the gamepad bindings above work by touch:
+
+```rust
+use vnce::vnce_core::{Position, Rect};
+use vnce::vnce_term::{Event, GamepadButton, GamepadEventKind};
+use vnce::vnce_ui::TouchControls;
+
+let mut touch = TouchControls::new().button(GamepadButton::South, "Jump");
+let screen = Rect::new(0, 0, 60, 20);
+// In `update`: the fingers' cells (`ctx.input().touches().map(|t| t.cell)`).
+let events = touch.update(screen, [Position::new(1, 15)]); // on the d-pad's left key
+for event in &events {
+    // ctx.feed_event(event);
+    let _ = event;
+}
+assert!(events.iter().any(|e| matches!(e,
+    Event::Gamepad(pad) if pad.kind == GamepadEventKind::ButtonPressed(GamepadButton::DPadLeft))));
+// In `render`: touch.render(frame.area(), frame.buffer_mut());
+```
+
+The platformer example shows them at the first touch. Running on Android itself is in
+[Shipping a game](../SHIPPING-GAMES.md) ("Phones and tablets").
+
 ## Mouse look
 
 For a 3D camera, the mouse should turn the view without the pointer leaving the window.

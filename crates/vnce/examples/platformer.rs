@@ -10,7 +10,9 @@
 //! ```
 //!
 //! `←` `→` / `A` `D`: run · `Space` / `↑` / `W`: jump · `P` / `Esc`: pause ·
-//! `G`: display method · `Q`: quit.
+//! `G`: display method · `Q`: quit. A gamepad works too; on a touch screen (a phone, or
+//! a touch screen in a window) a d-pad and buttons appear on the screen at the first
+//! touch.
 
 // Game code converts freely between pixels, tiles and floats; every value stays far inside
 // the target ranges.
@@ -30,11 +32,11 @@ use vnce::vnce_game::{
     SpriteSheet, TileMap, Tileset, Timer, Transition, ease, move_and_collide,
 };
 use vnce::vnce_raster::{BlitOptions, Canvas, Rgba};
-use vnce::vnce_runtime::{Context, RunConfig};
+use vnce::vnce_runtime::{Context, Game, RunConfig};
 use vnce::vnce_term::{
     Event, Frame, GamepadAxis, GamepadButton, GraphicsMode, KeyCode, KeyEventKind,
 };
-use vnce::vnce_ui::{Alignment, Block, BorderType, Clear, Line, Paragraph, Widget};
+use vnce::vnce_ui::{Alignment, Block, BorderType, Clear, Line, Paragraph, TouchControls, Widget};
 
 /// Size of a tile in world pixels.
 const TILE: u32 = 8;
@@ -262,9 +264,53 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         best: None,
         sounds: Sounds::new(),
     };
-    let mut game = SceneStack::new(Title { time: 0.0 }, shared);
+    let mut game = WithTouch {
+        game: SceneStack::new(Title { time: 0.0 }, shared),
+        touch: TouchControls::new()
+            .button(GamepadButton::South, "Jump")
+            .button(GamepadButton::Start, "Pause"),
+        shown: false,
+    };
     vnce::run(&mut game, RunConfig::default())?;
     Ok(())
+}
+
+/// The game with on-screen controls for touch screens: they appear at the first touch and
+/// act as a gamepad, so the gamepad bindings above work by touch.
+struct WithTouch<G> {
+    game: G,
+    touch: TouchControls,
+    shown: bool,
+}
+
+impl<G: Game> Game for WithTouch<G> {
+    fn init(&mut self, ctx: &mut Context) {
+        self.game.init(ctx);
+    }
+
+    fn event(&mut self, ctx: &mut Context, event: &Event) {
+        self.game.event(ctx, event);
+    }
+
+    fn update(&mut self, ctx: &mut Context) {
+        let fingers: Vec<_> = ctx.input().touches().map(|touch| touch.cell).collect();
+        self.shown |= !fingers.is_empty();
+        if self.shown {
+            let area = Rect::from(ctx.size());
+            for event in self.touch.update(area, fingers) {
+                ctx.feed_event(&event);
+            }
+        }
+        self.game.update(ctx);
+    }
+
+    fn render(&mut self, ctx: &Context, frame: &mut Frame<'_>) {
+        self.game.render(ctx, frame);
+        if self.shown {
+            let area = frame.area();
+            self.touch.render(area, frame.buffer_mut());
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------
