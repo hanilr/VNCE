@@ -64,6 +64,12 @@ name = "ui"
 required-features = ["ui"]
 test = true
 
+# Text in every language (Phase 22). Its smoke test runs with `cargo test`.
+[[example]]
+name = "scripts"
+required-features = ["ui"]
+test = true
+
 [[example]]
 name = "stars"
 required-features = ["game"]

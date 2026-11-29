@@ -406,7 +406,7 @@ impl Renderer {
 
     /// Changes the font size (after a change of the window's scale factor).
     pub fn set_font_px(&mut self, px: f32) {
-        self.font = Font::new(px);
+        self.font.set_px(px);
         self.atlas.clear();
     }
 

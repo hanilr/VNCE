@@ -5,7 +5,7 @@
 //! (`pump_app_events`), so the runtime's loop, timing and fixed updates stay as they are.
 
 use std::cell::RefCell;
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -25,7 +25,7 @@ use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
-use winit::keyboard::ModifiersState;
+use winit::keyboard::{ModifiersState, PhysicalKey};
 use winit::platform::pump_events::EventLoopExtPumpEvents;
 use winit::window::{Fullscreen, Icon, Window, WindowId};
 
@@ -113,6 +113,9 @@ struct State {
     layout: Layout,
     events: VecDeque<Event>,
     modifiers: ModifiersState,
+    /// The keys sent for each physical key held down, so its release releases them (the
+    /// characters a press typed can differ from the key, as `é` from a dead key and `e`).
+    held: HashMap<PhysicalKey, Vec<KeyCode>>,
     /// The mouse in cells, and the buttons held.
     mouse: Option<(u16, u16)>,
     buttons: [bool; 3],
@@ -245,10 +248,22 @@ impl State {
             WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
             WindowEvent::KeyboardInput { event, .. } => {
                 let modifiers = keys::modifiers(self.modifiers);
-                let Some(code) = keys::key_code(&event.logical_key, modifiers) else {
+                let pressed = event.state == ElementState::Pressed;
+                let codes = if pressed {
+                    let codes =
+                        keys::typed_codes(&event.logical_key, event.text.as_deref(), modifiers);
+                    self.held.insert(event.physical_key, codes.clone());
+                    codes
+                } else {
+                    self.held.remove(&event.physical_key).unwrap_or_else(|| {
+                        keys::key_code(&event.logical_key, modifiers)
+                            .into_iter()
+                            .collect()
+                    })
+                };
+                let Some(&code) = codes.first() else {
                     return;
                 };
-                let pressed = event.state == ElementState::Pressed;
                 // F11 and Alt+Enter switch fullscreen; the game does not see them.
                 let fullscreen = code == KeyCode::F(11)
                     || (code == KeyCode::Enter && modifiers.contains(KeyModifiers::ALT));
@@ -263,11 +278,13 @@ impl State {
                     (true, true) => KeyEventKind::Repeat,
                     (true, false) => KeyEventKind::Press,
                 };
-                self.events.push_back(Event::Key(KeyEvent {
-                    code,
-                    modifiers,
-                    kind,
-                }));
+                for code in codes {
+                    self.events.push_back(Event::Key(KeyEvent {
+                        code,
+                        modifiers,
+                        kind,
+                    }));
+                }
             }
             WindowEvent::CursorMoved { position, .. } => {
                 let cell = self.cell_at(position.x, position.y);
@@ -691,6 +708,7 @@ fn gpu_state(window: &Arc<Window>, options: &WindowOptions) -> Result<State, Str
         },
         events: VecDeque::new(),
         modifiers: ModifiersState::empty(),
+        held: HashMap::new(),
         mouse: None,
         buttons: [false; 3],
         presented: 0,

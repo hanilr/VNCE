@@ -145,3 +145,34 @@ Findings:
   everywhere (`Span::width`, `Buffer::set_string`, the widgets), so it is consistent.
 - Some Devanagari clusters are three columns wide (`त्रि`); an area narrower than a
   grapheme cannot show it, and it is left out (as a wide symbol is in a one-column area).
+
+### 3. Font fallback in the window
+
+`vnce-window/src/fallback.rs`: the first time a symbol is missing from JetBrains Mono,
+the system's fonts are listed with `fontdb`; a short list of families per platform comes
+first (Windows: Segoe UI, Segoe UI Symbol / Emoji, Nirmala UI, Leelawadee UI, Microsoft
+YaHei, Yu Gothic, Malgun Gothic, ...; macOS and Linux have their own), then every other
+font. Each font's character map is read with `ttf-parser` once (microseconds; added with
+the user's approval on 2026-11-29 after measuring that loading a large CJK font with
+`fontdue` takes 160–210 ms, too slow to check many fonts), kept as ranges, and only the
+font that has a wanted character is loaded for drawing. Fonts without outlines (color
+bitmap emoji fonts) are skipped. Answers are kept per character, also when the font size
+changes.
+
+A symbol's characters are now laid out one after the other (combining marks have no
+advance, so they land on their letter), each from the bundled font or a system font, and
+shrunk when they do not fit the cells; joiners, variation selectors and tags are skipped,
+and emoji sequences (ZWJ, skin tones) are drawn by their first emoji.
+
+Keys: a press sends the characters it typed (`KeyEvent::text`: `é` from a dead key and
+`e`, several characters from a compose sequence) instead of the key's own character, and
+its release releases exactly those keys. With Ctrl or Alt the key itself counts.
+
+Checked on Windows with the new `scripts` example (`--features window`,
+`VNCE_WINDOW_SCREENSHOT`): Greek, Cyrillic, Chinese, Japanese, Korean, Thai, symbols and
+emoji show from system fonts instead of boxes. Limits that remain: no shaping, so Arabic
+letters do not join and Devanagari clusters are not reordered (step 6); stacked combining
+marks overlap; Hangul written as conjoining jamo shows the jamo side by side. The first
+missing symbol lists the system's fonts (well under a second on the test machine in a
+release build; about 10 s for a scan of every font in a debug build), and a new fallback
+font takes up to a few hundred milliseconds to load.

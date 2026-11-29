@@ -32,6 +32,21 @@ pub fn key_code(key: &Key, modifiers: KeyModifiers) -> Option<KeyCode> {
     }
 }
 
+/// The engine's keys for a key press: the characters it typed when they differ from the
+/// key's own (a dead key and a letter give `é`, a compose sequence gives several), else
+/// [`key_code`]. With Ctrl or Alt held the key itself counts, as shortcuts expect.
+pub fn typed_codes(key: &Key, text: Option<&str>, modifiers: KeyModifiers) -> Vec<KeyCode> {
+    let shortcut =
+        modifiers.contains(KeyModifiers::CONTROL) || modifiers.contains(KeyModifiers::ALT);
+    if let Some(text) = text {
+        let typed = !text.is_empty() && !text.chars().any(char::is_control);
+        if typed && !shortcut && matches!(key, Key::Character(_) | Key::Dead(_)) {
+            return text.chars().map(KeyCode::Char).collect();
+        }
+    }
+    key_code(key, modifiers).into_iter().collect()
+}
+
 fn named_key(key: NamedKey, modifiers: KeyModifiers) -> Option<KeyCode> {
     Some(match key {
         NamedKey::Space => KeyCode::Char(' '),
@@ -110,6 +125,20 @@ mod tests {
             Some(KeyCode::BackTab)
         );
         assert_eq!(key_code(&Key::Named(NamedKey::Shift), none), None);
+        // Typed text wins over the key: a dead key then `e` gives `é`; compose gives more.
+        let e = Key::Character(SmolStr::new("e"));
+        assert_eq!(typed_codes(&e, Some("é"), none), [KeyCode::Char('é')]);
+        assert_eq!(
+            typed_codes(&e, Some("ae"), none),
+            [KeyCode::Char('a'), KeyCode::Char('e')]
+        );
+        assert_eq!(typed_codes(&e, None, none), [KeyCode::Char('e')]);
+        // Shortcuts and named keys keep the key.
+        let ctrl = modifiers(ModifiersState::CONTROL);
+        assert_eq!(typed_codes(&e, Some("\u{5}"), ctrl), [KeyCode::Char('e')]);
+        let enter = Key::Named(NamedKey::Enter);
+        assert_eq!(typed_codes(&enter, Some("\r"), none), [KeyCode::Enter]);
+        assert_eq!(typed_codes(&Key::Named(NamedKey::Shift), None, none), []);
         let both = modifiers(ModifiersState::SHIFT | ModifiersState::CONTROL);
         assert!(both.contains(KeyModifiers::SHIFT) && both.contains(KeyModifiers::CONTROL));
         assert!(!both.contains(KeyModifiers::ALT));

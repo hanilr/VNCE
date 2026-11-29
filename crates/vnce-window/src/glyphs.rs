@@ -5,7 +5,11 @@
 //! Every glyph is a coverage bitmap (0 = background, 255 = foreground) of the whole cell
 //! (two cells for wide symbols).
 
+use std::cell::RefCell;
+
 use fontdue::{Font as FontFile, FontSettings};
+
+use crate::fallback::Fallback;
 
 /// The bundled font: `JetBrains Mono` Regular (SIL Open Font License 1.1, see
 /// `fonts/OFL.txt`).
@@ -67,6 +71,25 @@ pub struct Font {
     cell: (u32, u32),
     /// Distance from the top of a cell to the baseline.
     baseline: f32,
+    /// System fonts for symbols the bundled font does not have.
+    fallback: RefCell<Fallback>,
+}
+
+/// One character of a symbol, rasterized, at its place in the line of the symbol.
+struct Piece {
+    metrics: fontdue::Metrics,
+    bitmap: Vec<u8>,
+    /// Where its origin is, from the start of the symbol.
+    pen: f32,
+}
+
+/// Characters that change how others look but have no picture of their own here: joiners,
+/// variation selectors and tags (emoji sequences are drawn by their first character).
+fn is_ignorable(c: char) -> bool {
+    matches!(
+        u32::from(c),
+        0x200B..=0x200F | 0x2060..=0x206F | 0xFE00..=0xFE0F | 0xE0000..=0xE0FFF
+    )
 }
 
 impl Font {
@@ -79,6 +102,20 @@ impl Font {
     pub fn new(px: f32) -> Self {
         let file =
             FontFile::from_bytes(FONT, FontSettings::default()).expect("the bundled font is valid");
+        let mut font = Self {
+            file,
+            px: 0.0,
+            cell: (1, 1),
+            baseline: 0.0,
+            fallback: RefCell::new(Fallback::default()),
+        };
+        font.set_px(px);
+        font
+    }
+
+    /// Changes the size to `px` pixels, keeping the system fonts found so far.
+    pub fn set_px(&mut self, px: f32) {
+        let file = &self.file;
         let px = px.max(4.0);
         let advance = file.metrics('M', px).advance_width;
         let (ascent, height) = file
@@ -91,13 +128,9 @@ impl Font {
             height.round().max(2.0) as u32,
         );
         // Center the font's line in the cell.
-        let baseline = ascent + (cell.1 as f32 - height) / 2.0;
-        Self {
-            file,
-            px,
-            cell,
-            baseline,
-        }
+        self.baseline = ascent + (cell.1 as f32 - height) / 2.0;
+        self.px = px;
+        self.cell = cell;
     }
 
     /// Size of one cell in pixels.
@@ -117,7 +150,7 @@ impl Font {
         if let Some(drawn) = drawn(c, width, height) {
             return drawn;
         }
-        let mut glyph = self.font_glyph(c, width, height);
+        let mut glyph = self.font_glyph(symbol, width, height);
         if style.italic {
             glyph = slant(&glyph, self.baseline);
         }
@@ -127,13 +160,29 @@ impl Font {
         glyph
     }
 
-    fn font_glyph(&self, c: char, width: u32, height: u32) -> Glyph {
+    /// The picture of a symbol from the fonts: its characters one after the other, each
+    /// from the bundled font or else a system font (a combining mark has no width of its
+    /// own, so it lands on the letter before it), shrunk if they do not fit the cells.
+    fn font_glyph(&self, symbol: &str, width: u32, height: u32) -> Glyph {
         let mut glyph = Glyph::blank(width, height);
-        if c.is_whitespace() {
+        let mut chars = symbol.chars().filter(|&c| !is_ignorable(c));
+        let Some(first) = chars.next() else {
+            return glyph;
+        };
+        if first.is_whitespace() {
             return glyph;
         }
-        if self.file.lookup_glyph_index(c) == 0 {
-            // Not in the font: an empty box, like terminals show.
+        // An emoji sequence (people joined by U+200D, a skin tone) is drawn by its first
+        // emoji: one-color fonts have no picture for the combination.
+        let chars: Vec<char> = if symbol.contains('\u{200D}') || is_emoji_modifier_sequence(symbol)
+        {
+            vec![first]
+        } else {
+            std::iter::once(first).chain(chars).collect()
+        };
+        let Some(mut pieces) = self.pieces(&chars, self.px) else {
+            // Not in the font: an empty box, like terminals show. (Not in any font: the
+            // system's fonts were tried too.)
             let inset = (width / 5).max(1);
             outline(
                 &mut glyph,
@@ -143,21 +192,103 @@ impl Font {
                 height - height / 5,
             );
             return glyph;
+        };
+        // Shrink what is wider than the cells or taller than the line.
+        let (advance, above, below) = extent(&pieces);
+        let room_above = self.baseline;
+        let room_below = height as f32 - self.baseline;
+        let scale = (width as f32 / advance.max(1.0))
+            .min(room_above / above.max(1.0))
+            .min(room_below / below.max(1.0))
+            .min(1.0);
+        if scale < 0.98 {
+            if let Some(smaller) = self.pieces(&chars, self.px * scale) {
+                pieces = smaller;
+            }
         }
-        let (metrics, bitmap) = self.file.rasterize(c, self.px);
+        let (advance, _, _) = extent(&pieces);
         // Centered across the cells, standing on the baseline.
-        let left = ((width as f32 - metrics.advance_width) / 2.0).round() as i32 + metrics.xmin;
-        let top = (self.baseline - metrics.height as f32 - metrics.ymin as f32).round() as i32;
-        for row in 0..metrics.height {
-            for column in 0..metrics.width {
-                let (x, y) = (left + column as i32, top + row as i32);
-                if x >= 0 && y >= 0 {
-                    glyph.set(x as u32, y as u32, bitmap[row * metrics.width + column]);
+        let start = ((width as f32 - advance) / 2.0).round() as i32;
+        for piece in &pieces {
+            let metrics = &piece.metrics;
+            let left = start + piece.pen.round() as i32 + metrics.xmin;
+            let top = (self.baseline - metrics.height as f32 - metrics.ymin as f32).round() as i32;
+            for row in 0..metrics.height {
+                for column in 0..metrics.width {
+                    let (x, y) = (left + column as i32, top + row as i32);
+                    if x >= 0 && y >= 0 {
+                        glyph.set(
+                            x as u32,
+                            y as u32,
+                            piece.bitmap[row * metrics.width + column],
+                        );
+                    }
                 }
             }
         }
         glyph
     }
+
+    /// The characters rasterized at `px`, each from the bundled font or a system font.
+    /// `None` when the first one is in no font; later ones that are in no font are left
+    /// out.
+    fn pieces(&self, chars: &[char], px: f32) -> Option<Vec<Piece>> {
+        let mut fallback = self.fallback.borrow_mut();
+        let mut pieces = Vec::with_capacity(chars.len());
+        let mut pen = 0.0;
+        for (index, &c) in chars.iter().enumerate() {
+            let file = if self.file.lookup_glyph_index(c) != 0 {
+                Some(&self.file)
+            } else {
+                fallback.font_for(c)
+            };
+            let Some(file) = file else {
+                if index == 0 {
+                    return None;
+                }
+                continue;
+            };
+            let (metrics, bitmap) = file.rasterize(c, px);
+            pieces.push(Piece {
+                metrics,
+                bitmap,
+                pen,
+            });
+            pen += metrics.advance_width;
+        }
+        Some(pieces)
+    }
+}
+
+/// Whether `symbol` is an emoji followed by a skin tone (U+1F3FB..U+1F3FF).
+fn is_emoji_modifier_sequence(symbol: &str) -> bool {
+    symbol
+        .chars()
+        .skip(1)
+        .any(|c| matches!(u32::from(c), 0x1F3FB..=0x1F3FF))
+}
+
+/// How far the pieces reach: their total advance, and the most they rise above and drop
+/// below the baseline.
+fn extent(pieces: &[Piece]) -> (f32, f32, f32) {
+    let advance = pieces
+        .iter()
+        .map(|p| {
+            p.pen
+                + p.metrics
+                    .advance_width
+                    .max(p.metrics.xmin as f32 + p.metrics.width as f32)
+        })
+        .fold(0.0, f32::max);
+    let above = pieces
+        .iter()
+        .map(|p| (p.metrics.ymin + p.metrics.height as i32) as f32)
+        .fold(0.0, f32::max);
+    let below = pieces
+        .iter()
+        .map(|p| -(p.metrics.ymin as f32))
+        .fold(0.0, f32::max);
+    (advance, above, below)
 }
 
 /// The glyph slanted to the right above the baseline.

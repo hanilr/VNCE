@@ -6,10 +6,14 @@
 //! - Cells are drawn on the GPU from a glyph atlas of the bundled `JetBrains Mono` font;
 //!   block elements, sextants, octants, braille and box drawing are drawn by code, so
 //!   the engine's pixel modes line up exactly with the cell grid.
+//! - Symbols the bundled font lacks (other scripts, emoji, symbols) come from the fonts
+//!   installed on the system, found the first time one is missing; emoji are drawn in
+//!   one color. A symbol in no installed font is an empty box.
 //! - Images (`Frame::draw_image`) are textures in the window's real pixels
 //!   ([`GraphicsMode::Native`](vnce_term::GraphicsMode::Native)), uploaded only when
 //!   they change.
-//! - Keys are reported with presses and releases, the mouse in cells, and the close
+//! - Keys are reported with presses and releases (with the characters the keyboard
+//!   layout typed, also through dead keys), the mouse in cells, and the close
 //!   button as [`Event::Closed`](vnce_term::Event::Closed). F11 and Alt+Enter switch
 //!   fullscreen.
 //!
@@ -50,6 +54,7 @@
 )]
 
 mod atlas;
+mod fallback;
 mod gamepad;
 mod glyphs;
 mod keys;
