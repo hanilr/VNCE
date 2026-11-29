@@ -572,6 +572,7 @@ mod toolkit {
 /// Widgets with many rows, built and drawn every frame (immediate mode).
 #[cfg(feature = "ui")]
 mod widgets {
+    use std::fmt::Write as _;
     use std::hint::black_box;
     use std::time::Instant;
 
@@ -649,6 +650,31 @@ mod widgets {
         black_box(&buffer);
         report(
             "paragraph, 12 KB of wrapped text",
+            frames,
+            start.elapsed(),
+            None,
+        );
+
+        // A long log in lines, scrolled to its start: most of it is below the area.
+        let mut log = String::new();
+        for i in 0..2000 {
+            // Writing to a String cannot fail.
+            let _ = writeln!(
+                log,
+                "[{i:05}] the reactor reports a steady output, all systems nominal"
+            );
+        }
+        let start = Instant::now();
+        for _ in 0..frames {
+            buffer.clear();
+            Paragraph::new(log.as_str())
+                .wrap(true)
+                .block(Block::new().borders(Borders::ALL))
+                .render(area, &mut buffer);
+        }
+        black_box(&buffer);
+        report(
+            "paragraph, 140 KB log of 2000 lines",
             frames,
             start.elapsed(),
             None,
