@@ -110,4 +110,7 @@ mod tutorial {
     #[cfg(feature = "gpu")]
     #[doc = include_str!("../../../docs/tutorial/10-3d.md")]
     mod three_d {}
+    #[cfg(feature = "window")]
+    #[doc = include_str!("../../../docs/tutorial/11-window.md")]
+    mod window {}
 }

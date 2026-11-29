@@ -24,6 +24,8 @@ foot and most Linux terminals work; the engine picks the best way to draw pixels
    reading pictures back.
 10. [3D](10-3d.md): vectors, matrices and cameras, meshes, light, fog, and 3D without a
     GPU.
+11. [A game in a window](11-window.md): the `window` feature, window options and
+    settings, the icon, screenshots.
 
 ## Setting up
 
