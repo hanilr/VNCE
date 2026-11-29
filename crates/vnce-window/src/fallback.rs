@@ -275,7 +275,9 @@ mod tests {
         let asked = fallback.chars.len();
         let _ = fallback.font_for('日');
         assert_eq!(fallback.chars.len(), asked, "answers are kept");
-        // A private-use code point no font is expected to have.
-        assert!(fallback.font_for('\u{10FFFD}').is_none());
+        // A private-use code point: answered once, whatever the answer (macOS has a "last
+        // resort" font with a picture for every code point).
+        let _ = fallback.font_for('\u{10FFFD}');
+        assert!(fallback.chars.contains_key(&'\u{10FFFD}'));
     }
 }

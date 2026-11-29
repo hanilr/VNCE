@@ -335,7 +335,12 @@ impl Font {
             }
             (pieces, pen)
         };
-        let (mut pieces, mut advance) = lay_out(self.px);
+        // The run's width is how far its ink and its advances reach: some fonts give
+        // glyphs little or no advance (or ink beyond it), and a right-to-left run placed by
+        // its advances alone would then start at or past the right edge.
+        let reach = |pieces: &[Piece], pen: f32| extent(pieces).0.max(pen);
+        let (mut pieces, pen) = lay_out(self.px);
+        let mut advance = reach(&pieces, pen);
         // Shrink what is wider than the cells or taller than the line.
         let (_, above, below) = extent(&pieces);
         let scale = (width as f32 / advance.max(1.0))
@@ -343,7 +348,9 @@ impl Font {
             .min((height as f32 - self.baseline) / below.max(1.0))
             .min(1.0);
         if scale < 0.98 {
-            (pieces, advance) = lay_out(self.px * scale);
+            let (smaller, pen) = lay_out(self.px * scale);
+            advance = reach(&smaller, pen);
+            pieces = smaller;
         }
         // Right-to-left text ends at the right edge, left-to-right text starts at the left.
         let start = if rtl {
@@ -824,9 +831,11 @@ mod tests {
             }
         }
         assert_ne!(joined, repeated.coverage);
-        // A left-to-right run starts at the left edge.
-        let ltr = font.run("नमस्ते", false, 6, style);
-        assert!(ink_in(&ltr, 0..cell_width) > 0, "ink at the left");
+        // A left-to-right run starts at the left edge (where a font has Devanagari).
+        if font.fallback.borrow_mut().index_for('न').is_some() {
+            let ltr = font.run("नमस्ते", false, 6, style);
+            assert!(ink_in(&ltr, 0..cell_width) > 0, "ink at the left");
+        }
     }
 
     #[test]
