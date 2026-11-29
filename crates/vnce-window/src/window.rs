@@ -298,12 +298,12 @@ impl State {
 
     fn mouse_event(&mut self, kind: MouseEventKind) {
         if let Some((column, row)) = self.mouse {
-            self.events.push_back(Event::Mouse(MouseEvent {
+            self.events.push_back(Event::Mouse(MouseEvent::new(
                 kind,
                 column,
                 row,
-                modifiers: keys::modifiers(self.modifiers),
-            }));
+                keys::modifiers(self.modifiers),
+            )));
         }
     }
 

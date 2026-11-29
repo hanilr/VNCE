@@ -41,6 +41,13 @@ pub enum WindowRequest {
     /// `Some(position)` (where the text cursor is), or off with `None`. While it is on,
     /// text typed through it arrives as [`Event::Ime`](crate::Event::Ime).
     Ime(Option<Position>),
+    /// Changes the shape of the mouse cursor. Terminals that know OSC 22 (kitty, foot,
+    /// `WezTerm`, Ghostty) change it too; others ignore it.
+    CursorIcon(crate::input::CursorIcon),
+    /// Keeps the pointer in the window (`true`): locked in place where the system allows
+    /// (raw motion then arrives as `MouseEventKind::Motion`), else confined to the window.
+    /// For mouse look. `false` lets it go.
+    CursorGrab(bool),
 }
 
 /// What a native window is doing now, for settings screens (see
@@ -72,7 +79,11 @@ impl WindowState {
             WindowRequest::CursorVisible(on) => self.cursor_visible = *on,
             WindowRequest::Vsync(on) => self.vsync = *on,
             WindowRequest::SmoothScaling(on) => self.smooth_scaling = *on,
-            WindowRequest::Title(_) | WindowRequest::Rumble { .. } | WindowRequest::Ime(_) => {}
+            WindowRequest::Title(_)
+            | WindowRequest::Rumble { .. }
+            | WindowRequest::Ime(_)
+            | WindowRequest::CursorIcon(_)
+            | WindowRequest::CursorGrab(_) => {}
         }
         self
     }

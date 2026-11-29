@@ -545,12 +545,7 @@ mod tests {
             ] {
                 driver.push_event(
                     Duration::from_millis(at + offset),
-                    Event::Mouse(MouseEvent {
-                        kind,
-                        column,
-                        row,
-                        modifiers: KeyModifiers::NONE,
-                    }),
+                    Event::Mouse(MouseEvent::new(kind, column, row, KeyModifiers::NONE)),
                 );
             }
         }

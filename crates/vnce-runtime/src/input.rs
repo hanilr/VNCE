@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use vnce_core::Position;
-use vnce_term::input::{MouseButton, MouseEventKind};
+use vnce_term::input::{MouseButton, MouseEvent, MouseEventKind};
 use vnce_term::{
     Event, GamepadAxis, GamepadButton, GamepadEventKind, GamepadId, KeyCode, KeyEventKind,
     KeyModifiers,
@@ -20,6 +20,44 @@ pub const STICK_PRESS: f32 = 0.5;
 
 /// A stick direction: an axis and its sign (`true` for the positive side).
 type StickDirection = (GamepadAxis, bool);
+
+/// Presses of the same button at most this far apart, on the same cell, count as a double
+/// (or triple, ...) click.
+pub const CLICK_INTERVAL: Duration = Duration::from_millis(400);
+
+/// The number of mouse buttons tracked ([`MouseButton::ALL`]).
+const BUTTONS: usize = MouseButton::ALL.len();
+
+/// A mouse button held down after the pointer moved away from where it was pressed (see
+/// [`InputState::drag`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct Drag {
+    /// The cell where the button was pressed.
+    pub start: Position,
+    /// The pixel where the button was pressed, when known.
+    pub start_pixel: Option<(u32, u32)>,
+    /// How far the pointer is from the start, in cells (positive is right / down).
+    pub cells: (i32, i32),
+    /// How far the pointer is from the start, in pixels, when both are known.
+    pub pixels: Option<(i32, i32)>,
+}
+
+/// Where a held button was pressed, and whether the pointer moved off since.
+#[derive(Debug, Clone, Copy)]
+struct Press {
+    cell: Position,
+    pixel: Option<(u32, u32)>,
+    moved: bool,
+}
+
+/// The last press of a button: when, where and how many clicks it made in a row.
+#[derive(Debug, Clone, Copy)]
+struct Click {
+    at: Instant,
+    cell: Position,
+    count: u8,
+}
 
 /// A connected gamepad as seen by [`InputState`].
 #[derive(Debug, Clone, PartialEq)]
@@ -88,7 +126,16 @@ pub struct InputState {
     current: Changes,
     modifiers: KeyModifiers,
     mouse_position: Option<Position>,
-    mouse_down: [bool; 3],
+    mouse_pixel: Option<(u32, u32)>,
+    /// Whether the pointer is over the window (until a native window says it left).
+    mouse_inside: bool,
+    mouse_down: [bool; BUTTONS],
+    /// Where each held button was pressed.
+    presses: [Option<Press>; BUTTONS],
+    /// The last press of each button, for click counts.
+    clicks: [Option<Click>; BUTTONS],
+    /// Smooth scrolling not yet turned into whole steps, in 1/120 steps.
+    scroll_rest: (i32, i32),
     /// Connected gamepads by id.
     pads: BTreeMap<GamepadId, Gamepad>,
 }
@@ -98,9 +145,13 @@ pub struct InputState {
 struct Changes {
     pressed: HashSet<KeyCode>,
     released: HashSet<KeyCode>,
-    mouse_pressed: [bool; 3],
-    mouse_released: [bool; 3],
+    mouse_pressed: [bool; BUTTONS],
+    mouse_released: [bool; BUTTONS],
+    /// The click count of each button's press, 0 when it was not pressed.
+    click_counts: [u8; BUTTONS],
     scroll: (i32, i32),
+    scroll_exact: (f32, f32),
+    motion: (i32, i32),
     pad_pressed: HashSet<(GamepadId, GamepadButton)>,
     pad_released: HashSet<(GamepadId, GamepadButton)>,
     stick_pressed: HashSet<(GamepadId, StickDirection)>,
@@ -111,9 +162,12 @@ impl Changes {
     fn clear(&mut self) {
         self.pressed.clear();
         self.released.clear();
-        self.mouse_pressed = [false; 3];
-        self.mouse_released = [false; 3];
+        self.mouse_pressed = [false; BUTTONS];
+        self.mouse_released = [false; BUTTONS];
+        self.click_counts = [0; BUTTONS];
         self.scroll = (0, 0);
+        self.scroll_exact = (0.0, 0.0);
+        self.motion = (0, 0);
         self.pad_pressed.clear();
         self.pad_released.clear();
         self.stick_pressed.clear();
@@ -152,7 +206,12 @@ impl InputState {
             current: Changes::default(),
             modifiers: KeyModifiers::NONE,
             mouse_position: None,
-            mouse_down: [false; 3],
+            mouse_pixel: None,
+            mouse_inside: false,
+            mouse_down: [false; BUTTONS],
+            presses: [None; BUTTONS],
+            clicks: [None; BUTTONS],
+            scroll_rest: (0, 0),
             pads: BTreeMap::new(),
         }
     }
@@ -205,28 +264,93 @@ impl InputState {
         self.mouse_position
     }
 
+    /// Last known mouse position in pixels of the text area, when the window or the
+    /// terminal reported it (see `MouseEvent::pixel`).
+    #[must_use]
+    pub fn mouse_pixel(&self) -> Option<(u32, u32)> {
+        self.mouse_pixel
+    }
+
+    /// Whether the pointer is over the window: `true` once the mouse was seen, `false`
+    /// after a native window reported that it left.
+    #[must_use]
+    pub fn mouse_inside(&self) -> bool {
+        self.mouse_inside
+    }
+
     /// Returns `true` while `button` is held down.
     #[must_use]
     pub fn is_mouse_down(&self, button: MouseButton) -> bool {
-        self.mouse_down[button_index(button)]
+        self.mouse_down[button.index()]
     }
 
     /// Returns `true` if `button` was pressed since the previous update.
     #[must_use]
     pub fn was_mouse_pressed(&self, button: MouseButton) -> bool {
-        self.current.mouse_pressed[button_index(button)]
+        self.current.mouse_pressed[button.index()]
     }
 
     /// Returns `true` if `button` was released since the previous update.
     #[must_use]
     pub fn was_mouse_released(&self, button: MouseButton) -> bool {
-        self.current.mouse_released[button_index(button)]
+        self.current.mouse_released[button.index()]
     }
 
-    /// Scroll since the previous update: `(horizontal, vertical)`, positive is right / down.
+    /// The click count of `button`'s press in this update: 1 for a single click, 2 for a
+    /// double click, 3 for a triple click (presses within [`CLICK_INTERVAL`] on the same
+    /// cell), 0 when it was not pressed.
+    #[must_use]
+    pub fn click_count(&self, button: MouseButton) -> u8 {
+        self.current.click_counts[button.index()]
+    }
+
+    /// Returns `true` if `button` was pressed for the second time in a row (or more) in
+    /// this update.
+    #[must_use]
+    pub fn was_double_clicked(&self, button: MouseButton) -> bool {
+        self.click_count(button) >= 2
+    }
+
+    /// The drag of `button`: while it is held after the pointer moved away from the cell
+    /// (or 4 pixels) where it was pressed. Ends when the button is released.
+    #[must_use]
+    pub fn drag(&self, button: MouseButton) -> Option<Drag> {
+        let press = self.presses[button.index()].filter(|p| p.moved)?;
+        let now = self.mouse_position?;
+        let pixels = match (press.pixel, self.mouse_pixel) {
+            (Some(from), Some(to)) => Some((pixel_delta(from.0, to.0), pixel_delta(from.1, to.1))),
+            _ => None,
+        };
+        Some(Drag {
+            start: press.cell,
+            start_pixel: press.pixel,
+            cells: (
+                i32::from(now.x) - i32::from(press.cell.x),
+                i32::from(now.y) - i32::from(press.cell.y),
+            ),
+            pixels,
+        })
+    }
+
+    /// Scroll since the previous update in whole steps: `(horizontal, vertical)`, positive
+    /// is right / down. Smooth scrolling counts once it adds up to a step.
     #[must_use]
     pub fn scroll(&self) -> (i32, i32) {
         self.current.scroll
+    }
+
+    /// Scroll since the previous update in steps with fractions (smooth scrolling of
+    /// touchpads in a window): `(horizontal, vertical)`, positive is right / down.
+    #[must_use]
+    pub fn scroll_exact(&self) -> (f32, f32) {
+        self.current.scroll_exact
+    }
+
+    /// Raw mouse motion since the previous update, in the device's units, while a native
+    /// window grabs the pointer (`Context::set_cursor_grab`): for mouse look.
+    #[must_use]
+    pub fn mouse_motion(&self) -> (i32, i32) {
+        self.current.motion
     }
 
     /// The connected gamepads, by id.
@@ -393,33 +517,95 @@ impl InputState {
                     }
                 }
             }
-            Event::Mouse(mouse) => {
-                self.modifiers = mouse.modifiers;
-                self.mouse_position = Some(Position::new(mouse.column, mouse.row));
-                match mouse.kind {
-                    MouseEventKind::Down(button) => {
-                        let index = button_index(button);
-                        self.mouse_down[index] = true;
-                        self.pending.mouse_pressed[index] = true;
-                    }
-                    MouseEventKind::Up(button) => {
-                        let index = button_index(button);
-                        self.mouse_down[index] = false;
-                        self.pending.mouse_released[index] = true;
-                    }
-                    MouseEventKind::ScrollDown => self.pending.scroll.1 += 1,
-                    MouseEventKind::ScrollUp => self.pending.scroll.1 -= 1,
-                    MouseEventKind::ScrollRight => self.pending.scroll.0 += 1,
-                    MouseEventKind::ScrollLeft => self.pending.scroll.0 -= 1,
-                    MouseEventKind::Drag(_) | MouseEventKind::Moved => {}
-                }
-            }
+            Event::Mouse(mouse) => self.handle_mouse(mouse, now),
             Event::FocusLost => self.release_all(),
             Event::Gamepad(pad) => self.handle_gamepad(pad.id, &pad.kind),
             // Resizes, focus gains, pastes, closing and later kinds of events change no
             // held keys or buttons.
             _ => {}
         }
+    }
+
+    fn handle_mouse(&mut self, mouse: &MouseEvent, now: Instant) {
+        self.modifiers = mouse.modifiers;
+        let cell = Position::new(mouse.column, mouse.row);
+        self.mouse_position = Some(cell);
+        self.mouse_pixel = mouse.pixel;
+        self.mouse_inside = true;
+        match mouse.kind {
+            MouseEventKind::Down(button) => {
+                let index = button.index();
+                self.mouse_down[index] = true;
+                self.pending.mouse_pressed[index] = true;
+                let count = match self.clicks[index] {
+                    Some(last)
+                        if last.cell == cell
+                            && now.saturating_duration_since(last.at) <= CLICK_INTERVAL =>
+                    {
+                        last.count.saturating_add(1)
+                    }
+                    _ => 1,
+                };
+                self.clicks[index] = Some(Click {
+                    at: now,
+                    cell,
+                    count,
+                });
+                self.pending.click_counts[index] = count;
+                self.presses[index] = Some(Press {
+                    cell,
+                    pixel: mouse.pixel,
+                    moved: false,
+                });
+            }
+            MouseEventKind::Up(button) => {
+                let index = button.index();
+                self.mouse_down[index] = false;
+                self.pending.mouse_released[index] = true;
+                self.presses[index] = None;
+            }
+            MouseEventKind::ScrollDown => self.scroll_steps(0, 1),
+            MouseEventKind::ScrollUp => self.scroll_steps(0, -1),
+            MouseEventKind::ScrollRight => self.scroll_steps(1, 0),
+            MouseEventKind::ScrollLeft => self.scroll_steps(-1, 0),
+            MouseEventKind::ScrollBy { x, y } => {
+                #[allow(clippy::cast_precision_loss, reason = "scroll amounts are small")]
+                let exact = (x as f32 / 120.0, y as f32 / 120.0);
+                self.pending.scroll_exact.0 += exact.0;
+                self.pending.scroll_exact.1 += exact.1;
+                let rest = (self.scroll_rest.0 + x, self.scroll_rest.1 + y);
+                self.pending.scroll.0 += rest.0 / 120;
+                self.pending.scroll.1 += rest.1 / 120;
+                self.scroll_rest = (rest.0 % 120, rest.1 % 120);
+            }
+            MouseEventKind::Motion { x, y } => {
+                self.pending.motion.0 = self.pending.motion.0.saturating_add(x);
+                self.pending.motion.1 = self.pending.motion.1.saturating_add(y);
+            }
+            MouseEventKind::Left => self.mouse_inside = false,
+            // Moves, drags, entering and later kinds: the position is all they change.
+            _ => {}
+        }
+        // A held button whose pointer left its cell (or moved 4 pixels) starts a drag.
+        for press in self.presses.iter_mut().flatten() {
+            let far = match (press.pixel, mouse.pixel) {
+                (Some(from), Some(to)) => {
+                    pixel_delta(from.0, to.0).abs() >= 4 || pixel_delta(from.1, to.1).abs() >= 4
+                }
+                _ => false,
+            };
+            press.moved |= press.cell != cell || far;
+        }
+    }
+
+    /// Adds whole scroll steps.
+    fn scroll_steps(&mut self, x: i32, y: i32) {
+        self.pending.scroll.0 += x;
+        self.pending.scroll.1 += y;
+        #[allow(clippy::cast_precision_loss, reason = "one step")]
+        let exact = (x as f32, y as f32);
+        self.pending.scroll_exact.0 += exact.0;
+        self.pending.scroll_exact.1 += exact.1;
     }
 
     /// Releases every key and mouse button (used when the window loses focus, because
@@ -434,6 +620,7 @@ impl InputState {
                 self.pending.mouse_released[index] = true;
             }
         }
+        self.presses = [None; BUTTONS];
         self.modifiers = KeyModifiers::NONE;
     }
 
@@ -485,12 +672,10 @@ fn normalize(key: KeyCode) -> KeyCode {
     }
 }
 
-fn button_index(button: MouseButton) -> usize {
-    match button {
-        MouseButton::Left => 0,
-        MouseButton::Right => 1,
-        MouseButton::Middle => 2,
-    }
+/// `to - from` of two pixel coordinates.
+fn pixel_delta(from: u32, to: u32) -> i32 {
+    let delta = i64::from(to) - i64::from(from);
+    i32::try_from(delta).unwrap_or(if delta < 0 { i32::MIN } else { i32::MAX })
 }
 
 #[cfg(test)]
@@ -511,12 +696,7 @@ mod tests {
     }
 
     fn mouse(kind: MouseEventKind) -> Event {
-        Event::Mouse(MouseEvent {
-            kind,
-            column: 4,
-            row: 2,
-            modifiers: KeyModifiers::NONE,
-        })
+        Event::Mouse(MouseEvent::new(kind, 4, 2, KeyModifiers::NONE))
     }
 
     #[test]
@@ -694,5 +874,160 @@ mod tests {
         input.handle_event(&pad(0, GamepadEventKind::AxisChanged(x, f32::NAN)), t);
         input.begin_update(t);
         assert!(input.axis(x).abs() < f32::EPSILON && input.was_stick_released(x, true));
+    }
+
+    fn mouse_at(kind: MouseEventKind, column: u16, row: u16, pixel: Option<(u32, u32)>) -> Event {
+        let event = MouseEvent::new(kind, column, row, KeyModifiers::NONE);
+        Event::Mouse(match pixel {
+            Some((x, y)) => event.with_pixel(x, y),
+            None => event,
+        })
+    }
+
+    /// Runs one update with `events` at `t` and returns the state during it.
+    fn update(input: &mut InputState, t: Instant, events: &[Event]) {
+        input.end_update();
+        for event in events {
+            input.handle_event(event, t);
+        }
+        input.begin_update(t);
+    }
+
+    #[test]
+    fn clicks_count_in_a_row_on_the_same_cell() {
+        let t = Instant::now();
+        let mut input = InputState::new(true, MS * 500);
+        let left = MouseButton::Left;
+        let down = |c| mouse_at(MouseEventKind::Down(left), c, 1, None);
+        let up = |c| mouse_at(MouseEventKind::Up(left), c, 1, None);
+        update(&mut input, t, &[down(3), up(3)]);
+        assert_eq!(input.click_count(left), 1);
+        assert!(!input.was_double_clicked(left));
+        update(&mut input, t + MS * 300, &[down(3), up(3)]);
+        assert_eq!(input.click_count(left), 2);
+        assert!(input.was_double_clicked(left));
+        update(&mut input, t + MS * 600, &[down(3)]);
+        assert_eq!(input.click_count(left), 3);
+        // No press in this update.
+        update(&mut input, t + MS * 610, &[up(3)]);
+        assert_eq!(input.click_count(left), 0);
+        // Too late, or another cell: a single click again.
+        update(&mut input, t + MS * 1200, &[down(3), up(3)]);
+        assert_eq!(input.click_count(left), 1);
+        update(&mut input, t + MS * 1300, &[down(4), up(4)]);
+        assert_eq!(input.click_count(left), 1);
+        // Back and forward buttons count on their own.
+        update(
+            &mut input,
+            t + MS * 1400,
+            &[mouse_at(
+                MouseEventKind::Down(MouseButton::Back),
+                4,
+                1,
+                None,
+            )],
+        );
+        assert!(
+            input.is_mouse_down(MouseButton::Back) && input.was_mouse_pressed(MouseButton::Back)
+        );
+        assert_eq!(input.click_count(MouseButton::Back), 1);
+        assert!(!input.is_mouse_down(MouseButton::Forward));
+    }
+
+    #[test]
+    fn drags_start_when_the_pointer_leaves_its_cell() {
+        let t = Instant::now();
+        let mut input = InputState::new(true, MS * 500);
+        let right = MouseButton::Right;
+        update(
+            &mut input,
+            t,
+            &[mouse_at(MouseEventKind::Down(right), 5, 5, Some((50, 100)))],
+        );
+        assert_eq!(input.drag(right), None);
+        // Inside the cell, under 4 pixels: no drag yet.
+        update(
+            &mut input,
+            t,
+            &[mouse_at(MouseEventKind::Drag(right), 5, 5, Some((52, 101)))],
+        );
+        assert_eq!(input.drag(right), None);
+        update(
+            &mut input,
+            t,
+            &[mouse_at(MouseEventKind::Drag(right), 7, 4, Some((70, 80)))],
+        );
+        let drag = input.drag(right).expect("dragging");
+        assert_eq!(
+            (drag.start, drag.start_pixel),
+            (Position::new(5, 5), Some((50, 100)))
+        );
+        assert_eq!((drag.cells, drag.pixels), ((2, -1), Some((20, -20))));
+        assert_eq!(input.mouse_pixel(), Some((70, 80)));
+        // Four pixels within the same cell start a drag too.
+        update(
+            &mut input,
+            t,
+            &[mouse_at(MouseEventKind::Up(right), 7, 4, Some((70, 80)))],
+        );
+        assert_eq!(input.drag(right), None);
+        update(
+            &mut input,
+            t,
+            &[
+                mouse_at(MouseEventKind::Down(right), 1, 1, Some((10, 10))),
+                mouse_at(MouseEventKind::Drag(right), 1, 1, Some((10, 14))),
+            ],
+        );
+        assert_eq!(input.drag(right).map(|d| d.cells), Some((0, 0)));
+        // Losing the focus ends it.
+        input.release_all();
+        assert_eq!(input.drag(right), None);
+    }
+
+    #[test]
+    fn smooth_scrolling_adds_up_to_steps() {
+        let t = Instant::now();
+        let mut input = InputState::new(true, MS * 500);
+        let by = |x, y| mouse_at(MouseEventKind::ScrollBy { x, y }, 0, 0, None);
+        update(&mut input, t, &[by(0, 60)]);
+        assert_eq!(input.scroll(), (0, 0));
+        assert!((input.scroll_exact().1 - 0.5).abs() < 1e-6);
+        update(&mut input, t, &[by(0, 90), by(-130, 0)]);
+        assert_eq!(input.scroll(), (-1, 1));
+        assert!((input.scroll_exact().0 + 130.0 / 120.0).abs() < 1e-6);
+        // Whole steps count in both.
+        update(
+            &mut input,
+            t,
+            &[mouse_at(MouseEventKind::ScrollUp, 0, 0, None)],
+        );
+        assert_eq!(input.scroll(), (0, -1));
+        assert!((input.scroll_exact().1 + 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn raw_motion_and_leaving_the_window() {
+        let t = Instant::now();
+        let mut input = InputState::new(true, MS * 500);
+        assert!(!input.mouse_inside());
+        update(
+            &mut input,
+            t,
+            &[
+                mouse_at(MouseEventKind::Entered, 1, 1, Some((5, 5))),
+                mouse_at(MouseEventKind::Motion { x: 3, y: -2 }, 1, 1, Some((5, 5))),
+                mouse_at(MouseEventKind::Motion { x: 4, y: 1 }, 1, 1, Some((5, 5))),
+            ],
+        );
+        assert_eq!(input.mouse_motion(), (7, -1));
+        assert!(input.mouse_inside());
+        update(
+            &mut input,
+            t,
+            &[mouse_at(MouseEventKind::Left, 1, 1, Some((5, 5)))],
+        );
+        assert_eq!(input.mouse_motion(), (0, 0));
+        assert!(!input.mouse_inside());
     }
 }

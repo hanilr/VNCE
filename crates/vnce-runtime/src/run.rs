@@ -339,12 +339,12 @@ mod tests {
     fn event_floods_do_not_add_frames() {
         let mut driver = ScriptedDriver::new();
         for i in 0..1000 {
-            let event = Event::Mouse(MouseEvent {
-                kind: MouseEventKind::Moved,
-                column: 1,
-                row: 1,
-                modifiers: KeyModifiers::NONE,
-            });
+            let event = Event::Mouse(MouseEvent::new(
+                MouseEventKind::Moved,
+                1,
+                1,
+                KeyModifiers::NONE,
+            ));
             driver.push_event(MS * i, event);
         }
         let mut probe = Probe::new(Duration::from_secs(1));

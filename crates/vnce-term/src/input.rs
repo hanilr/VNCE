@@ -323,7 +323,10 @@ impl BitOrAssign for KeyModifiers {
 }
 
 /// A mouse event.
+///
+/// New fields may be added in later versions; build events with [`MouseEvent::new`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct MouseEvent {
     /// What happened.
     pub kind: MouseEventKind,
@@ -333,10 +336,39 @@ pub struct MouseEvent {
     pub row: u16,
     /// Modifier keys held down.
     pub modifiers: KeyModifiers,
+    /// The pointer in pixels of the text area (0-based, from its top left corner), when
+    /// known: always in a native window; in terminals that report pixels (SGR-Pixels:
+    /// kitty, `WezTerm`, foot, Ghostty, xterm) exactly, and in other terminals that told
+    /// their cell size the middle of the cell. `None` when the cell size is unknown.
+    pub pixel: Option<(u32, u32)>,
+}
+
+impl MouseEvent {
+    /// An event at a cell, without a pixel position.
+    #[must_use]
+    pub const fn new(kind: MouseEventKind, column: u16, row: u16, modifiers: KeyModifiers) -> Self {
+        Self {
+            kind,
+            column,
+            row,
+            modifiers,
+            pixel: None,
+        }
+    }
+
+    /// The event with the pointer at the pixel `(x, y)` of the text area.
+    #[must_use]
+    pub const fn with_pixel(mut self, x: u32, y: u32) -> Self {
+        self.pixel = Some((x, y));
+        self
+    }
 }
 
 /// The kind of a mouse event.
+///
+/// New kinds may be added in later versions, so a `match` needs a `_` arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum MouseEventKind {
     /// A button was pressed.
     Down(MouseButton),
@@ -354,10 +386,34 @@ pub enum MouseEventKind {
     ScrollLeft,
     /// The wheel scrolled right.
     ScrollRight,
+    /// Smooth scrolling (touchpads, free-spinning wheels) in 1/120 steps: positive `x` is
+    /// right, positive `y` is down. 120 is one step of a wheel. Native windows send it.
+    ScrollBy {
+        /// Horizontal amount, in 1/120 steps.
+        x: i32,
+        /// Vertical amount, in 1/120 steps.
+        y: i32,
+    },
+    /// Raw motion of the mouse, in the device's units (not pixels), while the pointer is
+    /// grabbed (`WindowRequest::CursorGrab`); the pointer itself may not move. For mouse
+    /// look. Native windows send it.
+    Motion {
+        /// Horizontal motion, positive is right.
+        x: i32,
+        /// Vertical motion, positive is down.
+        y: i32,
+    },
+    /// The pointer entered the window. Native windows send it.
+    Entered,
+    /// The pointer left the window. Native windows send it.
+    Left,
 }
 
 /// A mouse button.
+///
+/// New buttons may be added in later versions, so a `match` needs a `_` arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum MouseButton {
     /// Left button.
     Left,
@@ -365,6 +421,86 @@ pub enum MouseButton {
     Right,
     /// Middle button (wheel click).
     Middle,
+    /// The back button on the side of many mice. Native windows report it (terminals do
+    /// not).
+    Back,
+    /// The forward button on the side of many mice. Native windows report it.
+    Forward,
+}
+
+impl MouseButton {
+    /// Every button, in a fixed order (for tables indexed by button).
+    pub const ALL: [Self; 5] = [
+        Self::Left,
+        Self::Right,
+        Self::Middle,
+        Self::Back,
+        Self::Forward,
+    ];
+
+    /// The button's place in [`MouseButton::ALL`].
+    #[must_use]
+    pub const fn index(self) -> usize {
+        match self {
+            Self::Left => 0,
+            Self::Right => 1,
+            Self::Middle => 2,
+            Self::Back => 3,
+            Self::Forward => 4,
+        }
+    }
+}
+
+/// The shape of the mouse cursor (see `WindowRequest::CursorIcon`).
+///
+/// New shapes may be added in later versions, so a `match` needs a `_` arm.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum CursorIcon {
+    /// The system's usual arrow.
+    #[default]
+    Default,
+    /// A hand, over something to click.
+    Pointer,
+    /// A text cursor (I-beam), over editable text.
+    Text,
+    /// A crosshair, for aiming or picking a point.
+    Crosshair,
+    /// An open hand, over something that can be dragged.
+    Grab,
+    /// A closed hand, while dragging.
+    Grabbing,
+    /// Arrows in four directions, for moving something.
+    Move,
+    /// Not allowed here.
+    NotAllowed,
+    /// Busy.
+    Wait,
+    /// Resizing left and right.
+    ResizeHorizontal,
+    /// Resizing up and down.
+    ResizeVertical,
+}
+
+impl CursorIcon {
+    /// The CSS name of the shape, as OSC 22 and many systems name it (`pointer`,
+    /// `ew-resize`, ...).
+    #[must_use]
+    pub const fn css_name(self) -> &'static str {
+        match self {
+            Self::Default => "default",
+            Self::Pointer => "pointer",
+            Self::Text => "text",
+            Self::Crosshair => "crosshair",
+            Self::Grab => "grab",
+            Self::Grabbing => "grabbing",
+            Self::Move => "move",
+            Self::NotAllowed => "not-allowed",
+            Self::Wait => "wait",
+            Self::ResizeHorizontal => "ew-resize",
+            Self::ResizeVertical => "ns-resize",
+        }
+    }
 }
 
 /// Waits up to `timeout` for an event. Returns `Ok(None)` if no event arrived.
@@ -475,8 +611,8 @@ fn convert_event(event: ct::Event) -> Option<Event> {
                 ct::KeyEventKind::Release => KeyEventKind::Release,
             },
         }),
-        ct::Event::Mouse(mouse) => Event::Mouse(MouseEvent {
-            kind: match mouse.kind {
+        ct::Event::Mouse(mouse) => Event::Mouse(MouseEvent::new(
+            match mouse.kind {
                 ct::MouseEventKind::Down(button) => MouseEventKind::Down(convert_button(button)),
                 ct::MouseEventKind::Up(button) => MouseEventKind::Up(convert_button(button)),
                 ct::MouseEventKind::Drag(button) => MouseEventKind::Drag(convert_button(button)),
@@ -486,10 +622,10 @@ fn convert_event(event: ct::Event) -> Option<Event> {
                 ct::MouseEventKind::ScrollLeft => MouseEventKind::ScrollLeft,
                 ct::MouseEventKind::ScrollRight => MouseEventKind::ScrollRight,
             },
-            column: mouse.column,
-            row: mouse.row,
-            modifiers: convert_modifiers(mouse.modifiers),
-        }),
+            mouse.column,
+            mouse.row,
+            convert_modifiers(mouse.modifiers),
+        )),
         ct::Event::Resize(width, height) => Event::Resize(Size::new(width, height)),
         ct::Event::FocusGained => Event::FocusGained,
         ct::Event::FocusLost => Event::FocusLost,
@@ -685,12 +821,12 @@ mod tests {
         };
         assert_eq!(
             convert_event(ct::Event::Mouse(mouse)),
-            Some(Event::Mouse(MouseEvent {
-                kind: MouseEventKind::Drag(MouseButton::Right),
-                column: 3,
-                row: 4,
-                modifiers: KeyModifiers::ALT,
-            }))
+            Some(Event::Mouse(MouseEvent::new(
+                MouseEventKind::Drag(MouseButton::Right),
+                3,
+                4,
+                KeyModifiers::ALT,
+            )))
         );
         assert_eq!(
             convert_event(ct::Event::Resize(80, 24)),

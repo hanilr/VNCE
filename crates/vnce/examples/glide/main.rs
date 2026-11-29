@@ -541,12 +541,7 @@ mod tests {
         ] {
             driver.push_event(
                 Duration::from_millis(at),
-                Event::Mouse(MouseEvent {
-                    kind,
-                    column,
-                    row: 12,
-                    modifiers: KeyModifiers::NONE,
-                }),
+                Event::Mouse(MouseEvent::new(kind, column, 12, KeyModifiers::NONE)),
             );
         }
         press(&mut driver, 8400, 60, KeyCode::Char('o'));

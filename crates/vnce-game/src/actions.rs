@@ -18,6 +18,9 @@ pub enum Binding {
     Key(KeyCode),
     /// A mouse button.
     Mouse(MouseButton),
+    /// The mouse wheel turned one way (for example zooming): "pressed" in an update that
+    /// scrolled that way, and held for that update only.
+    Wheel(Wheel),
     /// A gamepad button (on any pad).
     Button(GamepadButton),
     /// A stick or trigger pushed past
@@ -28,6 +31,32 @@ pub enum Binding {
         /// `true` for right / up / pulled, `false` for left / down.
         positive: bool,
     },
+}
+
+/// A direction of the mouse wheel (see [`Binding::Wheel`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Wheel {
+    /// Away from the player (scrolling up).
+    Up,
+    /// Towards the player (scrolling down).
+    Down,
+    /// Left (tilting the wheel, or a touchpad).
+    Left,
+    /// Right.
+    Right,
+}
+
+impl Wheel {
+    /// Whether the wheel turned this way in this update.
+    fn turned(self, input: &InputState) -> bool {
+        let (x, y) = input.scroll();
+        match self {
+            Self::Up => y < 0,
+            Self::Down => y > 0,
+            Self::Left => x < 0,
+            Self::Right => x > 0,
+        }
+    }
 }
 
 impl Binding {
@@ -71,15 +100,30 @@ impl From<MouseButton> for Binding {
 
 impl fmt::Display for Binding {
     /// The key name (see [`KeyCode`]'s `Display`) or `mouse:left`, `mouse:right`,
-    /// `mouse:middle`, a gamepad button as `pad:South` and a stick direction as
-    /// `pad:LeftX-` or `pad:LeftY+`. [`FromStr`] reads it back, for example from a save
-    /// file.
+    /// `mouse:middle`, `mouse:back`, `mouse:forward`, the wheel as `mouse:wheelup`,
+    /// `mouse:wheeldown`, `mouse:wheelleft` or `mouse:wheelright`, a gamepad button as
+    /// `pad:South` and a stick direction as `pad:LeftX-` or `pad:LeftY+`. [`FromStr`]
+    /// reads it back, for example from a save file.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Key(key) => write!(f, "{key}"),
-            Self::Mouse(MouseButton::Left) => f.write_str("mouse:left"),
-            Self::Mouse(MouseButton::Right) => f.write_str("mouse:right"),
-            Self::Mouse(MouseButton::Middle) => f.write_str("mouse:middle"),
+            Self::Mouse(button) => {
+                let name = match button {
+                    MouseButton::Right => "right",
+                    MouseButton::Middle => "middle",
+                    MouseButton::Back => "back",
+                    MouseButton::Forward => "forward",
+                    // Left, and buttons added later (which cannot be named yet).
+                    _ => "left",
+                };
+                write!(f, "mouse:{name}")
+            }
+            Self::Wheel(direction) => f.write_str(match direction {
+                Wheel::Up => "mouse:wheelup",
+                Wheel::Down => "mouse:wheeldown",
+                Wheel::Left => "mouse:wheelleft",
+                Wheel::Right => "mouse:wheelright",
+            }),
             Self::Button(button) => write!(f, "pad:{button}"),
             Self::Stick { axis, positive } => {
                 write!(f, "pad:{axis}{}", if *positive { '+' } else { '-' })
@@ -129,6 +173,12 @@ impl FromStr for Binding {
                 "left" => Ok(Self::Mouse(MouseButton::Left)),
                 "right" => Ok(Self::Mouse(MouseButton::Right)),
                 "middle" => Ok(Self::Mouse(MouseButton::Middle)),
+                "back" => Ok(Self::Mouse(MouseButton::Back)),
+                "forward" => Ok(Self::Mouse(MouseButton::Forward)),
+                "wheelup" => Ok(Self::Wheel(Wheel::Up)),
+                "wheeldown" => Ok(Self::Wheel(Wheel::Down)),
+                "wheelleft" => Ok(Self::Wheel(Wheel::Left)),
+                "wheelright" => Ok(Self::Wheel(Wheel::Right)),
                 _ => Err(error()),
             };
         }
@@ -250,6 +300,7 @@ impl<A: Copy + PartialEq> ActionMap<A> {
         self.bindings(action).any(|binding| match binding {
             Binding::Key(key) => input.is_down(key),
             Binding::Mouse(button) => input.is_mouse_down(button),
+            Binding::Wheel(direction) => direction.turned(input),
             Binding::Button(button) => input.is_button_down(button),
             Binding::Stick { axis, positive } => input.is_stick_down(axis, positive),
         })
@@ -261,6 +312,7 @@ impl<A: Copy + PartialEq> ActionMap<A> {
         self.bindings(action).any(|binding| match binding {
             Binding::Key(key) => input.was_pressed(key),
             Binding::Mouse(button) => input.was_mouse_pressed(button),
+            Binding::Wheel(direction) => direction.turned(input),
             Binding::Button(button) => input.was_button_pressed(button),
             Binding::Stick { axis, positive } => input.was_stick_pressed(axis, positive),
         })
@@ -272,6 +324,8 @@ impl<A: Copy + PartialEq> ActionMap<A> {
         self.bindings(action).any(|binding| match binding {
             Binding::Key(key) => input.was_released(key),
             Binding::Mouse(button) => input.was_mouse_released(button),
+            // A turn of the wheel is over within its update.
+            Binding::Wheel(_) => false,
             Binding::Button(button) => input.was_button_released(button),
             Binding::Stick { axis, positive } => input.was_stick_released(axis, positive),
         })
@@ -285,6 +339,7 @@ impl<A: Copy + PartialEq> ActionMap<A> {
             .map(|binding| match binding {
                 Binding::Key(key) => f32::from(u8::from(input.is_down(key))),
                 Binding::Mouse(button) => f32::from(u8::from(input.is_mouse_down(button))),
+                Binding::Wheel(direction) => f32::from(u8::from(direction.turned(input))),
                 Binding::Button(button) => f32::from(u8::from(input.is_button_down(button))),
                 Binding::Stick { axis, positive } => {
                     let v = input.axis(axis);
@@ -322,11 +377,19 @@ mod tests {
             Binding::from(MouseButton::Left),
             Binding::from(MouseButton::Right),
             Binding::from(MouseButton::Middle),
+            Binding::from(MouseButton::Back),
+            Binding::from(MouseButton::Forward),
+            Binding::Wheel(Wheel::Up),
+            Binding::Wheel(Wheel::Down),
+            Binding::Wheel(Wheel::Left),
+            Binding::Wheel(Wheel::Right),
         ] {
             let name = binding.to_string();
             assert_eq!(name.parse::<Binding>(), Ok(binding), "{name}");
         }
         assert_eq!("Mouse:Left".parse(), Ok(Binding::Mouse(MouseButton::Left)));
+        assert_eq!(Binding::Wheel(Wheel::Up).to_string(), "mouse:wheelup");
+        assert_eq!("mouse:WheelDown".parse(), Ok(Binding::Wheel(Wheel::Down)));
         for binding in [
             Binding::from(GamepadButton::South),
             Binding::from(GamepadButton::DPadLeft),
@@ -386,12 +449,12 @@ mod tests {
         assert!(controls.is_down(Action::Left, &input));
         assert!(!controls.is_down(Action::Right, &input));
         input.handle_event(
-            &Event::Mouse(MouseEvent {
-                kind: MouseEventKind::Down(MouseButton::Left),
-                column: 0,
-                row: 0,
-                modifiers: KeyModifiers::NONE,
-            }),
+            &Event::Mouse(MouseEvent::new(
+                MouseEventKind::Down(MouseButton::Left),
+                0,
+                0,
+                KeyModifiers::NONE,
+            )),
             Instant::now(),
         );
         assert!(controls.is_down(Action::Fire, &input));

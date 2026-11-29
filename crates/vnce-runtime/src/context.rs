@@ -3,8 +3,8 @@
 use std::cell::{Cell, RefCell};
 use std::time::{Duration, Instant};
 
-use vnce_core::{Position, Size};
-use vnce_term::{Capabilities, GraphicsMode, TerminalInfo, WindowRequest, WindowState};
+use vnce_core::{Position, Rect, Size};
+use vnce_term::{Capabilities, CursorIcon, GraphicsMode, TerminalInfo, WindowRequest, WindowState};
 
 use crate::config::{self, ConfigError, FpsLimit, RunConfig};
 use crate::input::InputState;
@@ -286,6 +286,51 @@ impl Context {
     /// Shows or hides the mouse cursor over the native window.
     pub fn set_cursor_visible(&self, visible: bool) {
         self.request_window(WindowRequest::CursorVisible(visible));
+    }
+
+    /// Changes the shape of the mouse cursor: in the native window, and in terminals that
+    /// know OSC 22 (kitty, foot, `WezTerm`, Ghostty; others ignore it).
+    pub fn set_cursor_icon(&self, icon: CursorIcon) {
+        self.request_window(WindowRequest::CursorIcon(icon));
+    }
+
+    /// Keeps the pointer in the native window (`true`), for mouse look: locked in place
+    /// where the system allows, with raw motion in [`InputState::mouse_motion`], else
+    /// confined to the window. `false` lets it go. Terminals ignore it.
+    pub fn set_cursor_grab(&self, grab: bool) {
+        self.request_window(WindowRequest::CursorGrab(grab));
+    }
+
+    /// The mouse pointer in the pixels of a picture `width` × `height` drawn into `area`
+    /// (with `Frame::draw_image`), or `None` when the pointer is outside `area` or was not
+    /// seen. With a pixel position (the window, terminals that report pixels) it is exact;
+    /// otherwise it is the middle of the cell under the pointer.
+    #[must_use]
+    #[allow(clippy::cast_precision_loss, reason = "screen coordinates are small")]
+    pub fn mouse_in(&self, area: Rect, width: u32, height: u32) -> Option<(f32, f32)> {
+        let cell = self.input.mouse_position()?;
+        if !area.contains(cell) || area.width == 0 || area.height == 0 {
+            return None;
+        }
+        let (columns, rows) = (f32::from(area.width), f32::from(area.height));
+        let (width, height) = (width as f32, height as f32);
+        let exact = self
+            .input
+            .mouse_pixel()
+            .zip(self.terminal_info.cell_pixels)
+            .map(|((px, py), (cw, ch))| {
+                let (cw, ch) = (f32::from(cw), f32::from(ch));
+                let x = (px as f32 - f32::from(area.x) * cw) / (columns * cw);
+                let y = (py as f32 - f32::from(area.y) * ch) / (rows * ch);
+                (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0))
+            });
+        let (x, y) = exact.unwrap_or_else(|| {
+            (
+                (f32::from(cell.x - area.x) + 0.5) / columns,
+                (f32::from(cell.y - area.y) + 0.5) / rows,
+            )
+        });
+        Some((x * width, y * height))
     }
 
     /// Changes the native window's title.

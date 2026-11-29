@@ -35,7 +35,7 @@ pub mod tilemap;
 pub mod timer;
 pub mod tween;
 
-pub use actions::{ActionMap, Binding, ParseBindingError};
+pub use actions::{ActionMap, Binding, ParseBindingError, Wheel};
 pub use camera::Camera;
 pub use collision::{Aabb, Movement, Sides, SpatialGrid, move_and_collide};
 pub use particles::{Emitter, Particle, Spread};
