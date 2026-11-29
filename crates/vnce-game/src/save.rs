@@ -10,6 +10,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
+use std::sync::Mutex;
 
 use crate::actions::Binding;
 
@@ -190,9 +191,23 @@ impl SaveFile {
     }
 }
 
+/// The folder that replaces the system's data folder (see [`set_data_root`]).
+static DATA_ROOT: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// Puts the data of every game in `root` instead of the system's data folder: for systems
+/// without the usual environment (an Android app gets its folder from the app, and
+/// `vnce::android::run` sets it), or for portable builds that keep their data next to
+/// the program.
+pub fn set_data_root(root: impl Into<PathBuf>) {
+    if let Ok(mut data_root) = DATA_ROOT.lock() {
+        *data_root = Some(root.into());
+    }
+}
+
 /// The folder for the data of the game `app`, or `None` when the system does not say
 /// where the user's home is:
 ///
+/// - the folder given to [`set_data_root`], when one was;
 /// - Windows: `%APPDATA%\app`
 /// - macOS: `~/Library/Application Support/app`
 /// - elsewhere: `$XDG_DATA_HOME/app`, or `~/.local/share/app`
@@ -200,7 +215,18 @@ impl SaveFile {
 /// Path separators in `app` are replaced by `_`.
 #[must_use]
 pub fn data_dir(app: &str) -> Option<PathBuf> {
-    data_dir_for(std::env::consts::OS, app, |name| std::env::var_os(name))
+    let root = DATA_ROOT.lock().ok().and_then(|root| root.clone());
+    match root {
+        Some(root) => Some(root.join(safe_name(app))),
+        None => data_dir_for(std::env::consts::OS, app, |name| std::env::var_os(name)),
+    }
+}
+
+/// `app` with path separators replaced by `_`.
+fn safe_name(app: &str) -> String {
+    app.chars()
+        .map(|c| if matches!(c, '/' | '\\') { '_' } else { c })
+        .collect()
 }
 
 fn data_dir_for(
@@ -208,10 +234,7 @@ fn data_dir_for(
     app: &str,
     var: impl Fn(&str) -> Option<std::ffi::OsString>,
 ) -> Option<PathBuf> {
-    let app: String = app
-        .chars()
-        .map(|c| if matches!(c, '/' | '\\') { '_' } else { c })
-        .collect();
+    let app = safe_name(app);
     let absolute = |name: &str| {
         var(name)
             .map(PathBuf::from)

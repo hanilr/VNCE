@@ -78,6 +78,42 @@ pub fn run<G: vnce_runtime::Game>(
     vnce_runtime::run(game, config)
 }
 
+/// Games on Android phones and tablets (with the `window` feature, for Android targets).
+///
+/// The app's entry point hands its `AndroidApp` to [`android::run`]: save files go to the
+/// app's own folder, and the game fills the screen.
+///
+/// ```ignore
+/// use vnce::android::AndroidApp;
+///
+/// #[unsafe(no_mangle)]
+/// fn android_main(app: AndroidApp) {
+///     let _ = vnce::android::run(app, &mut MyGame::new(), vnce::vnce_runtime::RunConfig::default());
+/// }
+/// ```
+#[cfg(all(target_os = "android", feature = "window"))]
+pub mod android {
+    pub use vnce_window::android::AndroidApp;
+
+    /// Runs `game` in the app's window until it quits, with save files in the app's
+    /// folder.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the configuration is invalid or the window cannot be opened.
+    pub fn run<G: vnce_runtime::Game>(
+        app: AndroidApp,
+        game: &mut G,
+        config: vnce_runtime::RunConfig,
+    ) -> Result<(), vnce_runtime::RunError> {
+        #[cfg(feature = "game")]
+        if let Some(folder) = app.internal_data_path() {
+            vnce_game::set_data_root(folder);
+        }
+        vnce_window::android::run(app, game, config, &vnce_window::WindowOptions::default())
+    }
+}
+
 /// Whether the terminal was asked for instead of the window.
 #[cfg(feature = "window")]
 fn wants_terminal() -> bool {
