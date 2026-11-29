@@ -1,0 +1,5 @@
+# Build output of Gradle and of the game library (made by cargo-ndk).
+.gradle/
+build/
+app/src/main/jniLibs/
+local.properties

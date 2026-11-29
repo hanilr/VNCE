@@ -62,6 +62,29 @@ cargo build --release --features window
 The GPU drivers are found at run time (Vulkan, DX12, Metal or OpenGL); without a GPU,
 games with a CPU renderer still run.
 
+### Phones and tablets
+
+- **Android:** the game is a library that Android's `NativeActivity` loads; instead of
+  `main`, it has an `android_main` that calls `vnce::android::run`:
+
+  ```rust,ignore
+  #[unsafe(no_mangle)]
+  fn android_main(app: vnce::android::AndroidApp) {
+      let _ = vnce::android::run(app, &mut MyGame::new(), vnce::vnce_runtime::RunConfig::default());
+  }
+  ```
+
+  The game fills the screen; rotating the phone is a resize; save files go to the app's
+  own folder; nothing is drawn while the app is in the background. The first finger acts
+  as the left mouse button, so menus and click-to-move work by touch, and
+  `vnce_ui::TouchControls` draws a d-pad and buttons that act as a gamepad (chapter 12's
+  bindings work unchanged). [`mobile/android`](../mobile/android) is a complete app to
+  start from: the game in Rust, a small Gradle project, and how to build the APK with
+  `cargo-ndk` (the CI builds it too). Notches and rounded corners are not reported yet
+  (`winit` 0.30 has no safe-area API): keep important things away from the edges.
+- **iOS:** the engine compiles for iOS, but a window cannot be opened there yet (iOS needs
+  an event loop that never returns).
+
 ### Icons
 
 A window shows the VNCE icon (a white V with a red, a green and a blue pixel) until the
