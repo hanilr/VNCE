@@ -103,6 +103,7 @@ Run the bundled examples (press `q` or `Esc` to quit):
 cargo run --example hello             # styles, colors, Unicode, input events
 cargo run --example stars             # a small game: arrows/WASD, +/- to change the FPS
 cargo run --example ui                # widgets: menu, tabs, table, text field, slider, mouse
+cargo run --example scripts           # text in every language; add --features window for the window
 cargo run --release --example platformer   # a small platformer: arrows/WASD, Space, P
 cargo run --release --example platformer --features audio   # … with sound and music
 cargo run --release --example sfx --features audio          # sound effect workshop

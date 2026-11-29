@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Text in every language (Phase 22): tests run every major script, emoji sequences and
+  combining marks through the buffer, the diff, the terminal output and the widgets.
+- The native window draws symbols its bundled font lacks from the fonts installed on the
+  system (`fontdb`, `ttf-parser`), lays out combining marks on their letter, shows
+  right-to-left text right to left (`unicode-bidi`) and shapes Arabic, Hebrew, Indic,
+  Thai and similar scripts (`rustybuzz`). Emoji are drawn in one color.
+- Input methods: `Event::Ime` with `ImeEvent::Preedit` and `ImeEvent::Commit`,
+  `WindowRequest::Ime` and `Context::set_ime`; `TextInputState` shows composed text
+  underlined at the cursor (`preedit`) and reports the cursor's cell (`cursor_cell`).
+- The window sends the characters a key typed through dead keys or compose, and releases
+  exactly the keys a press sent.
+- The built-in pixel font has Latin-1, Latin Extended-A, Greek and Cyrillic (375 new
+  glyphs). `Font::from_bdf` loads BDF bitmap fonts; `Font::from_ttf` (new feature `ttf`
+  of `vnce-raster` and `vnce`) rasterizes TrueType / OpenType fonts; fonts can have wide
+  glyphs over two cells (`Font::is_wide`). `FontError`.
+- Example `scripts`: a line in many scripts and a text field, in a terminal or a window.
+
+### Fixed
+
+- `TextInputState::insert` no longer leaves the cursor inside a grapheme when the typed
+  character joins the next one (a letter before a lone combining mark).
+
 ## [0.3.1] - 2026-11-29
 
 ### Changed

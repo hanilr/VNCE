@@ -1,9 +1,9 @@
 # Plan: Phase 22 — Text in every language
 
 **Date:** 2026-11-25
-**Status:** Approved on 2026-11-29, in progress (the user asked on 2026-11-25 for
-support of the characters of every language). The detailed plan below (step 1) was
-approved as a whole.
+**Status:** Done on 2026-11-29 (the user asked on 2026-11-25 for support of the
+characters of every language; the detailed plan below, step 1, was approved as a whole,
+`ttf-parser` and the shaping option of step 6 were approved during the phase).
 
 ## Goal
 
@@ -309,3 +309,23 @@ Checked with the `scripts` example in a window on Windows: Arabic joined and rig
 left, Hebrew with points, Devanagari conjuncts and vowel signs in place, Thai with its
 marks. New tests: `layout` (visual order, borders and blank gaps stay, Latin stays out
 of complex runs) and `runs_are_shaped_and_aligned` (skipped without an Arabic font).
+
+### 7. Closing
+
+- Example `scripts` (a line in Turkish, German, Polish, Greek, Cyrillic, Arabic, Hebrew,
+  Devanagari, Thai, Chinese, Japanese, Korean, emoji, combining marks, symbols and box
+  drawing, and a text field with the input method), with a smoke test.
+- Tutorial chapter 6 gained "Text in every language" (compiled with the tutorial's
+  doctests); ARCHITECTURE describes the window's fonts, shaping and input method;
+  CHANGELOG lists the additions; the README lists the example.
+- Checks: `cargo fmt --check`, `cargo clippy` (default, `--no-default-features`,
+  `--all-features`, `vnce-window` without `gamepad`), `cargo doc` with warnings as
+  errors, `cargo test` in the three feature sets.
+
+New dependencies, all approved: `fontdb` 0.24 (MIT), `ttf-parser` 0.25 (MIT / Apache-2.0,
+already in the build through `fontdue`), `unicode-bidi` 0.3 (MIT / Apache-2.0) and
+`rustybuzz` 0.20 (MIT), all in `vnce-window` only; `fontdue` became an optional
+dependency of `vnce-raster` (feature `ttf`).
+
+Open for the user: typing through a real input method (Microsoft Japanese / Chinese /
+Korean IME) in `cargo run --example scripts --features window`.

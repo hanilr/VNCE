@@ -211,6 +211,17 @@ loop from vnce's own game loop, so timing and fixed updates stay as in a termina
 - Window control: `Context` queues `WindowRequest`s (fullscreen, cursor, title, vsync,
   scaling, rumble); the loop hands them to `Backend::window` before the next frame and
   reads `Backend::window_state` after it. Terminals ignore both (default methods).
+- Text in every language (Phase 22): symbols the bundled font lacks come from system
+  fonts (`fontdb` lists them, `ttf-parser` reads their character maps, the font found is
+  loaded once with `fontdue`); a symbol's characters are laid out one after the other, so
+  combining marks land on their letter. Rows with right-to-left or complex scripts are
+  cut into segments at borders, blank gaps and style changes, reordered with
+  `unicode-bidi` and shaped with `rustybuzz`; each shaped run becomes one atlas tile per
+  column, kept for later frames. The buffer stays in logical order, as terminals expect
+  (VTE, Konsole and mlterm reorder right-to-left text themselves, most others do not).
+  Key presses carry the characters the layout typed (dead keys, compose); the input
+  method is turned on with `WindowRequest::Ime` and sends `Event::Ime`. Emoji are drawn
+  in one color.
 
 ### Quality
 
@@ -374,7 +385,7 @@ an `FpsOverlay` for debugging.
    [`plans/2026-11-27-phase-21-optimization.md`](plans/2026-11-27-phase-21-optimization.md).
    (The earlier Phase 21 plan, documentation and publishing, moved to Phase 28 — see
    [`plans/2026-11-25-phase-21-docs-and-publishing.md`](plans/2026-11-25-phase-21-docs-and-publishing.md).)
-22. **Phase 22 (planned):** Text in every language — see
+22. **Phase 22:** Text in every language — see
    [`plans/2026-11-25-phase-22-every-language.md`](plans/2026-11-25-phase-22-every-language.md).
 23. **Phase 23 (planned):** Assets and sounds — see
    [`plans/2026-11-25-phase-23-assets-and-sounds.md`](plans/2026-11-25-phase-23-assets-and-sounds.md).

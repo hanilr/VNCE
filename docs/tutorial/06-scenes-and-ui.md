@@ -179,6 +179,38 @@ TextInput::new()
     .render(Rect::new(0, 0, 12, 3), &mut buffer, &mut code);
 ```
 
+### Text in every language
+
+Text is measured by grapheme clusters and display width, so every script fits the cells:
+a Chinese or Japanese character takes two, an accent stays on its letter, an emoji
+sequence is one symbol. In a terminal, the terminal's font and input method do the rest.
+In the native window (feature `window`), symbols the bundled font lacks come from the
+fonts installed on the system, Arabic, Hebrew, Devanagari, Thai and similar scripts are
+shaped and right-to-left text is shown right to left; for languages typed through an
+input method, turn it on at the text field's cursor:
+
+```rust
+use vnce::vnce_core::{Buffer, Rect, Size};
+use vnce::vnce_term::{Event, ImeEvent};
+use vnce::vnce_ui::{StatefulWidget, TextInput, TextInputState};
+
+let mut name = TextInputState::new();
+// In `event`: input method text arrives as `Event::Ime` (only in a window).
+name.handle_event(&Event::Ime(ImeEvent::Commit("さくら".to_owned())));
+assert_eq!(name.text(), "さくら");
+
+// In `render`: draw the field, then open the input method at its cursor
+// (`ctx.set_ime(None)` when the field loses the focus; terminals ignore both).
+let mut buffer = Buffer::empty(Size::new(12, 1));
+TextInput::new().render(Rect::new(0, 0, 12, 1), &mut buffer, &mut name);
+let cursor = name.cursor_cell(); // give it to `ctx.set_ime(cursor)`
+assert_eq!(cursor.map(|p| p.x), Some(6));
+```
+
+Pixel text on a canvas (`Font::builtin`) covers Latin, Greek and Cyrillic; for other
+scripts load a BDF font with `Font::from_bdf`, or a TrueType font with `Font::from_ttf`
+(feature `ttf`). The `scripts` example shows a line in many scripts and a text field.
+
 With the mouse (`config.terminal.mouse_capture = true`), the widgets tell what is under a
 cell: `List::item_at`, `Table::row_at`, `Tabs::tab_at`, `Slider::value_at` and
 `Button::contains` take the area the widget was drawn in and

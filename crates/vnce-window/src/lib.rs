@@ -9,6 +9,10 @@
 //! - Symbols the bundled font lacks (other scripts, emoji, symbols) come from the fonts
 //!   installed on the system, found the first time one is missing; emoji are drawn in
 //!   one color. A symbol in no installed font is an empty box.
+//! - Right-to-left text (Arabic, Hebrew) is shown right to left and complex scripts
+//!   (Arabic, Indic, Thai, ...) are shaped, while the buffer keeps logical order as in a
+//!   terminal. The input method (IME) is turned on with `Context::set_ime` and its text
+//!   arrives as [`Event::Ime`](vnce_term::Event::Ime).
 //! - Images (`Frame::draw_image`) are textures in the window's real pixels
 //!   ([`GraphicsMode::Native`](vnce_term::GraphicsMode::Native)), uploaded only when
 //!   they change.
