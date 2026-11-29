@@ -33,7 +33,7 @@ pub struct Glyph {
 }
 
 impl Glyph {
-    fn blank(width: u32, height: u32) -> Self {
+    pub(crate) fn blank(width: u32, height: u32) -> Self {
         Self {
             width,
             height,
@@ -81,6 +81,8 @@ struct Piece {
     bitmap: Vec<u8>,
     /// Where its origin is, from the start of the symbol.
     pen: f32,
+    /// How far it is raised above the baseline (marks placed by shaping).
+    rise: f32,
 }
 
 /// Characters that change how others look but have no picture of their own here: joiners,
@@ -253,10 +255,122 @@ impl Font {
                 metrics,
                 bitmap,
                 pen,
+                rise: 0.0,
             });
             pen += metrics.advance_width;
         }
         Some(pieces)
+    }
+}
+
+impl Font {
+    /// A run of text shaped as one picture over `columns` cells: Arabic letters joined,
+    /// Hebrew points and Indic vowel signs placed, right-to-left text (`rtl`) laid out from
+    /// the right edge (its characters come in logical order). The font is the bundled
+    /// one if it has every character, else the system font that has the first one it
+    /// lacks. The picture is shrunk if it does not fit.
+    pub fn run(&self, text: &str, rtl: bool, columns: u32, style: GlyphStyle) -> Glyph {
+        let (cell_width, height) = self.cell;
+        let width = cell_width * columns.max(1);
+        let mut glyph = self
+            .shape_run(text, rtl, width, height)
+            .unwrap_or_else(|| self.font_glyph(text, width, height));
+        if style.italic {
+            glyph = slant(&glyph, self.baseline);
+        }
+        if style.bold {
+            glyph = embolden(&glyph);
+        }
+        glyph
+    }
+
+    fn shape_run(&self, text: &str, rtl: bool, width: u32, height: u32) -> Option<Glyph> {
+        let missing = text
+            .chars()
+            .find(|&c| !c.is_whitespace() && self.file.lookup_glyph_index(c) == 0);
+        let mut fallback = self.fallback.borrow_mut();
+        let (data, face_index, index) = match missing {
+            None => (std::sync::Arc::from(FONT), 0, None),
+            Some(c) => {
+                let index = fallback.index_for(c)?;
+                let (data, face_index) = fallback.data(index)?;
+                (data, face_index, Some(index))
+            }
+        };
+        let file = match index {
+            None => &self.file,
+            Some(index) => fallback.font(index),
+        };
+        let face = rustybuzz::Face::from_slice(&data, face_index)?;
+        let mut buffer = rustybuzz::UnicodeBuffer::new();
+        buffer.push_str(text);
+        buffer.set_direction(if rtl {
+            rustybuzz::Direction::RightToLeft
+        } else {
+            rustybuzz::Direction::LeftToRight
+        });
+        buffer.guess_segment_properties();
+        let shaped = rustybuzz::shape(&face, &[], buffer);
+        let units = face.units_per_em().max(1) as f32;
+        let glyphs: Vec<(u16, rustybuzz::GlyphPosition)> = shaped
+            .glyph_infos()
+            .iter()
+            .zip(shaped.glyph_positions())
+            .map(|(info, position)| (u16::try_from(info.glyph_id).unwrap_or(0), *position))
+            .collect();
+        // The pieces at `px`: where each glyph goes, from the start of the run.
+        let lay_out = |px: f32| {
+            let k = px / units;
+            let mut pen = 0.0;
+            let mut pieces = Vec::with_capacity(glyphs.len());
+            for &(id, position) in &glyphs {
+                let (metrics, bitmap) = file.rasterize_indexed(id, px);
+                pieces.push(Piece {
+                    metrics,
+                    bitmap,
+                    pen: pen + position.x_offset as f32 * k,
+                    rise: position.y_offset as f32 * k,
+                });
+                pen += position.x_advance as f32 * k;
+            }
+            (pieces, pen)
+        };
+        let (mut pieces, mut advance) = lay_out(self.px);
+        // Shrink what is wider than the cells or taller than the line.
+        let (_, above, below) = extent(&pieces);
+        let scale = (width as f32 / advance.max(1.0))
+            .min(self.baseline / above.max(1.0))
+            .min((height as f32 - self.baseline) / below.max(1.0))
+            .min(1.0);
+        if scale < 0.98 {
+            (pieces, advance) = lay_out(self.px * scale);
+        }
+        // Right-to-left text ends at the right edge, left-to-right text starts at the left.
+        let start = if rtl {
+            (width as f32 - advance).round() as i32
+        } else {
+            0
+        };
+        let mut glyph = Glyph::blank(width, height);
+        for piece in &pieces {
+            let metrics = &piece.metrics;
+            let left = start + piece.pen.round() as i32 + metrics.xmin;
+            let top = (self.baseline - piece.rise - metrics.height as f32 - metrics.ymin as f32)
+                .round() as i32;
+            for row in 0..metrics.height {
+                for column in 0..metrics.width {
+                    let (x, y) = (left + column as i32, top + row as i32);
+                    if x >= 0 && y >= 0 {
+                        glyph.set(
+                            x as u32,
+                            y as u32,
+                            piece.bitmap[row * metrics.width + column],
+                        );
+                    }
+                }
+            }
+        }
+        Some(glyph)
     }
 }
 
@@ -282,11 +396,11 @@ fn extent(pieces: &[Piece]) -> (f32, f32, f32) {
         .fold(0.0, f32::max);
     let above = pieces
         .iter()
-        .map(|p| (p.metrics.ymin + p.metrics.height as i32) as f32)
+        .map(|p| (p.metrics.ymin + p.metrics.height as i32) as f32 + p.rise)
         .fold(0.0, f32::max);
     let below = pieces
         .iter()
-        .map(|p| -(p.metrics.ymin as f32))
+        .map(|p| -(p.metrics.ymin as f32) - p.rise)
         .fold(0.0, f32::max);
     (advance, above, below)
 }
@@ -670,6 +784,49 @@ mod tests {
                 .glyph("\u{10FFFD}", GlyphStyle::default(), 1)
                 .is_empty()
         );
+    }
+
+    /// Shaped runs (skipped where no installed font has Arabic, as on a bare CI machine):
+    /// right-to-left text ends at the right edge, and joined Arabic letters differ from
+    /// the same letters drawn one by one.
+    #[test]
+    fn runs_are_shaped_and_aligned() {
+        let font = Font::new(16.0);
+        if font.fallback.borrow_mut().index_for('ب').is_none() {
+            eprintln!("skipped: no installed font has Arabic");
+            return;
+        }
+        let style = GlyphStyle::default();
+        let run = font.run("ببب", true, 6, style);
+        let (cell_width, height) = font.cell_size();
+        assert_eq!((run.width, run.height), (cell_width * 6, height));
+        let ink_in = |glyph: &Glyph, columns: std::ops::Range<u32>| {
+            (0..glyph.height)
+                .flat_map(|y| columns.clone().map(move |x| (x, y)))
+                .filter(|&(x, y)| covered(glyph, x, y))
+                .count()
+        };
+        assert!(
+            ink_in(&run, run.width / 2..run.width) > 0,
+            "ink on the right"
+        );
+        assert_eq!(ink_in(&run, 0..cell_width), 0, "the left edge is empty");
+        // Joined letters are not the isolated letter three times.
+        let isolated = font.glyph("ب", style, 1);
+        let joined: Vec<u8> = run.coverage.clone();
+        let mut repeated = Glyph::blank(cell_width * 6, height);
+        for copy in 3..6 {
+            for y in 0..height {
+                for x in 0..cell_width {
+                    let value = isolated.coverage[(y * cell_width + x) as usize];
+                    repeated.set(copy * cell_width + x, y, value);
+                }
+            }
+        }
+        assert_ne!(joined, repeated.coverage);
+        // A left-to-right run starts at the left edge.
+        let ltr = font.run("नमस्ते", false, 6, style);
+        assert!(ink_in(&ltr, 0..cell_width) > 0, "ink at the left");
     }
 
     #[test]

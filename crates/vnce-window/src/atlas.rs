@@ -57,6 +57,17 @@ impl Atlas {
         slot
     }
 
+    /// Places a picture made elsewhere (a piece of a shaped run of text) and returns its
+    /// slot; a blank picture takes no room. Check [`Atlas::cleared`] afterwards.
+    pub fn add(&mut self, glyph: Glyph) -> Slot {
+        if glyph.is_empty() {
+            return Slot::default();
+        }
+        let slot = self.place(glyph.width, glyph.height);
+        self.uploads.push((slot, glyph));
+        slot
+    }
+
     /// Room for a `width` × `height` picture: the next place in the row, else a new row,
     /// else a fresh atlas.
     fn place(&mut self, width: u32, height: u32) -> Slot {

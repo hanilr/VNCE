@@ -8,13 +8,14 @@
 
 use std::collections::HashMap;
 
-use vnce_core::{Buffer, Color, Modifiers, Rect};
+use vnce_core::{Buffer, Cell, Color, Modifiers, Rect};
 use vnce_gpu::wgpu;
 use vnce_raster::{Canvas, Rgba};
 use vnce_term::{FrameView, ImageView};
 
 use crate::atlas::{ATLAS_SIZE, Atlas, Slot};
-use crate::glyphs::{Font, GlyphStyle};
+use crate::glyphs::{Font, Glyph, GlyphStyle};
+use crate::layout::{self, Placed};
 
 /// Text and background of cells with the default colors.
 pub const DEFAULT_FG: [u8; 3] = [229, 229, 229];
@@ -149,6 +150,75 @@ struct Globals {
     line: [f32; 2],
 }
 
+/// How a cell looks: its colors after reverse, dim and hidden, and its glyph style.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent attributes of a cell"
+)]
+struct Look {
+    fg: [u8; 3],
+    bg: [u8; 3],
+    opaque: bool,
+    hidden: bool,
+    style: GlyphStyle,
+    underline: bool,
+    strike: bool,
+}
+
+impl Look {
+    fn of(cell: &Cell) -> Self {
+        let modifiers = cell.modifiers;
+        let rgb =
+            |color: Color, default: [u8; 3]| color.to_rgb().map_or(default, |(r, g, b)| [r, g, b]);
+        let mut fg = rgb(cell.fg, DEFAULT_FG);
+        let mut bg = rgb(cell.bg, DEFAULT_BG);
+        let reverse = modifiers.contains(Modifiers::REVERSE);
+        // The default background lets images through.
+        let opaque = cell.bg != Color::Reset || reverse;
+        if reverse {
+            std::mem::swap(&mut fg, &mut bg);
+        }
+        if modifiers.contains(Modifiers::DIM) {
+            fg = [0, 1, 2].map(|i| ((u16::from(fg[i]) * 11 + u16::from(bg[i]) * 9) / 20) as u8);
+        }
+        let hidden = modifiers.contains(Modifiers::HIDDEN);
+        if hidden {
+            fg = bg;
+        }
+        Self {
+            fg,
+            bg,
+            opaque,
+            hidden,
+            style: GlyphStyle {
+                bold: modifiers.contains(Modifiers::BOLD),
+                italic: modifiers.contains(Modifiers::ITALIC),
+            },
+            underline: modifiers.contains(Modifiers::UNDERLINE),
+            strike: modifiers.contains(Modifiers::STRIKETHROUGH),
+        }
+    }
+
+    /// The GPU instance of this look at cell `(x, y)` with `slot` over `columns` cells.
+    fn instance(&self, x: u16, y: u16, slot: Slot, columns: u8) -> CellInstance {
+        let mut flags = u32::from(columns);
+        if self.underline {
+            flags |= 4;
+        }
+        if self.strike {
+            flags |= 8;
+        }
+        let (fg, bg) = (self.fg, self.bg);
+        CellInstance {
+            cell: [x, y],
+            glyph: [slot.x, slot.y, slot.width, slot.height],
+            fg: [fg[0], fg[1], fg[2], 255],
+            bg: [bg[0], bg[1], bg[2], if self.opaque { 255 } else { 0 }],
+            flags,
+        }
+    }
+}
+
 /// Where the cell grid lies in the target: the cell size and the margin to the top left.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Layout {
@@ -237,6 +307,9 @@ pub struct Renderer {
     /// Bytes of pictures uploaded so far.
     uploaded: u64,
     data: Vec<CellInstance>,
+    /// The atlas slots of shaped runs of text (right-to-left and complex scripts), one
+    /// per column, by text, direction, width and style.
+    runs: HashMap<(String, bool, u16, GlyphStyle), Vec<Slot>>,
     /// Reused for the bytes of uploaded pictures.
     bytes: Vec<u8>,
 }
@@ -395,6 +468,7 @@ impl Renderer {
             smooth: true,
             uploaded: 0,
             data: Vec::new(),
+            runs: HashMap::new(),
             bytes: Vec::new(),
         }
     }
@@ -408,6 +482,7 @@ impl Renderer {
     pub fn set_font_px(&mut self, px: f32) {
         self.font.set_px(px);
         self.atlas.clear();
+        self.runs.clear();
     }
 
     /// The grid of cells that fits in `target` pixels, centered, and its layout.
@@ -447,6 +522,7 @@ impl Renderer {
             // The atlas filled up while the frame was built: build it again from scratch.
             self.atlas.cleared = false;
             self.atlas.clear();
+            self.runs.clear();
             self.build_cells(frame.buffer);
         }
         self.upload_glyphs(queue);
@@ -551,11 +627,23 @@ impl Renderer {
         queue.submit([encoder.finish()]);
     }
 
-    /// One instance per cell (wide symbols span two cells and skip the next).
+    /// One instance per cell (wide symbols span two cells and skip the next). Rows with
+    /// right-to-left or complex text are laid out in visual order, their shaped runs one
+    /// instance per column (see `layout`).
     fn build_cells(&mut self, buffer: &Buffer) {
         self.data.clear();
         let size = buffer.size();
+        let mut row: Vec<(u16, &Cell)> = Vec::with_capacity(usize::from(size.width));
         for y in 0..size.height {
+            let cells = || {
+                (0..size.width)
+                    .filter_map(move |x| buffer.cell(x, y).map(|cell| (x, cell)))
+                    .filter(|(_, cell)| !cell.is_continuation())
+            };
+            // Most rows have no such text: their cells are pushed in one pass, and only a
+            // row that turns out to have some is taken back and laid out.
+            let row_start = self.data.len();
+            let mut plain = true;
             for x in 0..size.width {
                 let Some(cell) = buffer.cell(x, y) else {
                     continue;
@@ -563,53 +651,75 @@ impl Renderer {
                 if cell.is_continuation() {
                     continue;
                 }
-                let columns = cell.width().clamp(1, 2) as u8;
-                let modifiers = cell.modifiers;
-                let rgb = |color: Color, default: [u8; 3]| {
-                    color.to_rgb().map_or(default, |(r, g, b)| [r, g, b])
-                };
-                let mut fg = rgb(cell.fg, DEFAULT_FG);
-                let mut bg = rgb(cell.bg, DEFAULT_BG);
-                let reverse = modifiers.contains(Modifiers::REVERSE);
-                // The default background lets images through.
-                let opaque = cell.bg != Color::Reset || reverse;
-                if reverse {
-                    std::mem::swap(&mut fg, &mut bg);
+                if layout::needs_layout(cell.symbol()) {
+                    plain = false;
+                    break;
                 }
-                if modifiers.contains(Modifiers::DIM) {
-                    fg = [0, 1, 2]
-                        .map(|i| ((u16::from(fg[i]) * 11 + u16::from(bg[i]) * 9) / 20) as u8);
+                self.push_cell(x, y, cell);
+            }
+            if plain {
+                continue;
+            }
+            self.data.truncate(row_start);
+            row.clear();
+            row.extend(cells());
+            for placed in layout::lay_out_row(&row) {
+                match placed {
+                    Placed::Cell { x, cell } => self.push_cell(x, y, cell),
+                    Placed::Run {
+                        x,
+                        columns,
+                        text,
+                        rtl,
+                        cell,
+                    } => {
+                        let look = Look::of(cell);
+                        let tiles = self.run_tiles(text, rtl, columns, look.style);
+                        for (column, slot) in (x..).zip(tiles) {
+                            let slot = if look.hidden { Slot::default() } else { slot };
+                            self.data.push(look.instance(column, y, slot, 1));
+                        }
+                    }
                 }
-                let hidden = modifiers.contains(Modifiers::HIDDEN);
-                if hidden {
-                    fg = bg;
-                }
-                let style = GlyphStyle {
-                    bold: modifiers.contains(Modifiers::BOLD),
-                    italic: modifiers.contains(Modifiers::ITALIC),
-                };
-                let symbol = cell.symbol();
-                let slot = if symbol == " " || hidden {
-                    Slot::default()
-                } else {
-                    self.atlas.slot(&self.font, symbol, style, columns)
-                };
-                let mut flags = u32::from(columns);
-                if modifiers.contains(Modifiers::UNDERLINE) {
-                    flags |= 4;
-                }
-                if modifiers.contains(Modifiers::STRIKETHROUGH) {
-                    flags |= 8;
-                }
-                self.data.push(CellInstance {
-                    cell: [x, y],
-                    glyph: [slot.x, slot.y, slot.width, slot.height],
-                    fg: [fg[0], fg[1], fg[2], 255],
-                    bg: [bg[0], bg[1], bg[2], if opaque { 255 } else { 0 }],
-                    flags,
-                });
             }
         }
+    }
+
+    /// The instance of one cell drawn by itself at `(x, y)`.
+    fn push_cell(&mut self, x: u16, y: u16, cell: &Cell) {
+        let columns = cell.width().clamp(1, 2) as u8;
+        let look = Look::of(cell);
+        let symbol = cell.symbol();
+        let slot = if symbol == " " || look.hidden {
+            Slot::default()
+        } else {
+            self.atlas.slot(&self.font, symbol, look.style, columns)
+        };
+        self.data.push(look.instance(x, y, slot, columns));
+    }
+
+    /// The atlas slots of a shaped run, one per column, made once and kept.
+    fn run_tiles(&mut self, text: String, rtl: bool, columns: u16, style: GlyphStyle) -> Vec<Slot> {
+        let key = (text, rtl, columns, style);
+        if let Some(tiles) = self.runs.get(&key) {
+            return tiles.clone();
+        }
+        let picture = self.font.run(&key.0, rtl, u32::from(columns), style);
+        let (cell_width, height) = self.font.cell_size();
+        let tiles: Vec<Slot> = (0..u32::from(columns))
+            .map(|column| {
+                let mut tile = Glyph::blank(cell_width, height);
+                for y in 0..height {
+                    let from = (y * picture.width + column * cell_width) as usize;
+                    let to = (y * cell_width) as usize;
+                    let row = &picture.coverage[from..from + cell_width as usize];
+                    tile.coverage[to..to + cell_width as usize].copy_from_slice(row);
+                }
+                self.atlas.add(tile)
+            })
+            .collect();
+        self.runs.insert(key, tiles.clone());
+        tiles
     }
 
     fn upload_glyphs(&mut self, queue: &wgpu::Queue) {

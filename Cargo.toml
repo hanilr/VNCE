@@ -41,6 +41,9 @@ fontdue = "0.9"
 fontdb = "0.24"
 # Reading which characters a system font has, quickly (`vnce-window`; fontdue uses it too).
 ttf-parser = "0.25"
+# Right-to-left text and shaping in the native window (`vnce-window`).
+rustybuzz = "0.20"
+unicode-bidi = "0.3"
 # Gamepads in the native window (`vnce-window`, feature `gamepad`).
 gilrs = "0.11"
 lewton = "0.10"

@@ -58,6 +58,7 @@ mod fallback;
 mod gamepad;
 mod glyphs;
 mod keys;
+mod layout;
 mod renderer;
 mod window;
 

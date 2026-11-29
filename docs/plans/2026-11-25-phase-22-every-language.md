@@ -273,3 +273,39 @@ Sources: [LWN on terminals and bidi](https://lwn.net/Articles/750702/),
 [mlterm](https://wiki.ubuntu.com/Mlterm),
 [Unicode list: BiDi in terminal emulators](https://www.unicode.org/mail-arch/unicode-ml/y2019-m01/0386.html),
 [iTerm2 right-to-left discussion](https://groups.google.com/g/iterm2-discuss/c/wJmpyTnA8S8).
+
+**Decision (2026-11-29):** option 2: right-to-left reordering and full shaping in the
+window, with `unicode-bidi` and `rustybuzz`; terminals keep logical order.
+
+### 6. Right-to-left text and shaping in the window
+
+- `vnce-window/src/layout.rs`: a row with right-to-left or complex text (Hebrew, Arabic
+  and the other scripts from U+0590 to U+08FF, the Indic scripts, Thai, Lao, Tibetan,
+  Myanmar, Khmer, Mongolian, presentation forms) is cut into segments at box drawing,
+  blocks, braille and pixel-mode symbols, at gaps of two or more blank cells and where
+  the style changes. Each segment runs through the Unicode Bidirectional Algorithm
+  (`unicode-bidi`, paragraph direction from its first strong character) and its visual
+  runs are placed left to right over the segment's cells: right-to-left runs, and
+  left-to-right runs of complex script (with single spaces between their words), become
+  shaped runs; everything else stays one cell at a time. Borders, padding and the rest
+  of the row never move.
+- `Font::run` shapes a run with `rustybuzz` (Arabic joining, mark placement, Indic
+  reordering and conjuncts, mirrored brackets) using the bundled font if it has every
+  character, else the system font that has the first one it lacks (its bytes are copied
+  once, only for fonts that shape something), rasterizes the glyphs with `fontdue`
+  (`rasterize_indexed`), aligns right-to-left runs to the right edge and left-to-right
+  runs to the left, and shrinks the run to fit its cells. The renderer cuts the picture
+  into one atlas tile per column and keeps the tiles by text, direction, width and
+  style, so a shaped run costs a hash lookup on later frames.
+- Cost for rows without such text: one byte check per cell (characters from U+0590 on
+  start with a byte of 0xD6 or more). A full screen of plain text in the window
+  renderer: 0.42 → 0.45 ms per frame (interleaved, six runs each).
+- Limits: a style change inside right-to-left text (the text field's cursor in an Arabic
+  word) splits it into two segments that are reordered separately; vertical text and
+  Mongolian's vertical form are not supported; terminals show logical order (correct in
+  the terminals that do bidi themselves).
+
+Checked with the `scripts` example in a window on Windows: Arabic joined and right to
+left, Hebrew with points, Devanagari conjuncts and vowel signs in place, Thai with its
+marks. New tests: `layout` (visual order, borders and blank gaps stay, Latin stays out
+of complex runs) and `runs_are_shaped_and_aligned` (skipped without an Arabic font).

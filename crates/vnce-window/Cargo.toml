@@ -27,7 +27,9 @@ fontdb.workspace = true
 fontdue.workspace = true
 gilrs = { workspace = true, optional = true }
 pollster.workspace = true
+rustybuzz.workspace = true
 ttf-parser.workspace = true
+unicode-bidi.workspace = true
 vnce-core.workspace = true
 vnce-gpu.workspace = true
 vnce-raster = { workspace = true, features = ["png"] }
