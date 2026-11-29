@@ -215,3 +215,61 @@ Checked by unit tests (composition, commit, cursor cell, the window's request ha
 compiles against `winit`'s IME API). Typing through a real input method (for example
 the Microsoft Japanese IME) could not be done from this session; the user is asked to
 try it with `cargo run --example scripts --features window`.
+
+### 6. Right-to-left text and shaping: research (2026-11-29)
+
+What vnce does today: text is stored and sent in logical order (the order it is typed),
+one grapheme per cell or two. Arabic and Hebrew therefore come out left to right in
+terminals that do not reorder, Arabic letters unjoined; in the window the same, and
+Devanagari / Thai clusters are drawn without shaping (vowel signs in logical order).
+
+What terminals do (from project pages and issue trackers; Windows Terminal and current
+kitty / iTerm2 versions could not be confirmed and are marked "likely"):
+
+| Terminal | Reorders right-to-left text | Joins Arabic letters |
+| --- | --- | --- |
+| GNOME Terminal and other VTE terminals (since GNOME 3.34) | yes, implicitly | yes |
+| Konsole / QTermWidget | yes | yes |
+| mlterm | yes | yes |
+| WezTerm | preliminary, off by default | partly |
+| kitty, Alacritty, PuTTY | no | no |
+| Windows Terminal, iTerm2 | likely no | — |
+
+Consequences:
+
+- If vnce reordered lines itself (writing cells in visual order), terminals that reorder
+  implicitly (VTE, Konsole, mlterm) would reverse them again and show them wrong. There
+  is a proposed escape sequence to turn implicit reordering off (the 2019 "BiDi in
+  terminal emulators" proposal, implemented by VTE), but not by the others. So in
+  terminals vnce should keep logical order; text shows right where the terminal does
+  bidi and left-to-right elsewhere. A game that targets terminals without bidi could
+  reorder its own strings.
+- In the native window vnce draws everything itself, so it can show right-to-left text
+  correctly everywhere: reorder each row's right-to-left runs for display (the Unicode
+  Bidirectional Algorithm, `unicode-bidi`, MIT / Apache-2.0, small, no dependencies of
+  its own) and join Arabic letters (either a built-in table of the Arabic joining types
+  and presentation forms, no dependency, which the Windows / macOS / Noto fonts draw;
+  or a full shaper).
+- Full shaping (Devanagari, Thai, Khmer, Myanmar clusters, Arabic ligatures, mark
+  positioning) needs a shaper: `rustybuzz` (MIT, a port of HarfBuzz) is the choice in
+  Rust; it is a much larger piece of work in the window's glyph cache (shaping runs of
+  cells instead of single symbols) and a larger dependency.
+
+Options for the user (asked on 2026-11-29):
+
+1. Window: bidi reordering per row with `unicode-bidi` and Arabic joining with a
+   built-in table; terminals keep logical order (documented). Devanagari / Thai stay
+   unshaped (documented). (Recommended: right-to-left languages become readable in the
+   window, one small dependency.)
+2. As 1, and full shaping with `rustybuzz` in the window.
+3. Nothing now: document the limits.
+
+Sources: [LWN on terminals and bidi](https://lwn.net/Articles/750702/),
+[GNOME Terminal 3.33.3 brings RTL/BiDi support](https://lists.gnome.org/archives/gnome-i18n/2019-July/msg00001.html),
+[kitty issue 2109](https://www.Github.com/kovidgoyal/kitty/issues/2109),
+[terminal feature notes (gist)](https://gist.github.com/XVilka/a0e49e1c65370ba11c17),
+[Arch forum on RTL terminals](https://bbs.archlinux.org/viewtopic.php?id=284849),
+[PuTTY wishlist: bidi](https://putty.cs.utah.edu/wishlist/bidi.html),
+[mlterm](https://wiki.ubuntu.com/Mlterm),
+[Unicode list: BiDi in terminal emulators](https://www.unicode.org/mail-arch/unicode-ml/y2019-m01/0386.html),
+[iTerm2 right-to-left discussion](https://groups.google.com/g/iterm2-discuss/c/wJmpyTnA8S8).
