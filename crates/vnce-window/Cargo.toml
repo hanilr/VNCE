@@ -13,7 +13,7 @@ keywords = ["terminal", "window", "gpu", "game", "winit"]
 categories = ["command-line-interface", "game-development", "gui", "rendering"]
 # The bundled JetBrains Mono font has its own license (SIL Open Font License 1.1, in
 # `fonts/OFL.txt`).
-include = ["src/**", "fonts/**", "tests/**", "Cargo.toml", "LICENSE", "NOTICE"]
+include = ["src/**", "fonts/**", "icons/**", "tests/**", "Cargo.toml", "LICENSE", "NOTICE"]
 
 [lib]
 name = "vnce_window"

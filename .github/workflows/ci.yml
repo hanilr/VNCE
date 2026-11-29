@@ -73,3 +73,8 @@ jobs:
             cmp LICENSE "${crate}LICENSE"
             cmp NOTICE "${crate}NOTICE"
           done
+      # The window's default icons are copies of the logo tool's output.
+      - run: |
+          for size in 16 48; do
+            cmp "assets/logo/vnce-icon-$size.png" "crates/vnce-window/icons/vnce-icon-$size.png"
+          done

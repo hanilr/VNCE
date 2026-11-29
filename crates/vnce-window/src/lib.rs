@@ -70,7 +70,9 @@ use vnce_core::ColorDepth;
 use vnce_runtime::{Game, RunConfig, RunError};
 use vnce_term::{Capabilities, Terminal};
 
-pub use window::{WindowBackend, WindowDriver, WindowError, WindowOptions, WindowSize, open};
+pub use window::{
+    WindowBackend, WindowDriver, WindowError, WindowOptions, WindowSize, open, vnce_icon,
+};
 
 /// Runs `game` in a new window until it quits or the window is closed.
 ///

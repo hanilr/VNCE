@@ -33,6 +33,56 @@ use crate::gamepad::Gamepads;
 use crate::keys;
 use crate::renderer::{Layout, Renderer};
 
+/// The VNCE icon at 16 and 48 pixels, drawn sharp at each size by `tools/gen-logo` (CI
+/// checks that these copies match `assets/logo`).
+const ICON_16: &[u8] = include_bytes!("../icons/vnce-icon-16.png");
+const ICON_48: &[u8] = include_bytes!("../icons/vnce-icon-48.png");
+
+/// The VNCE icon, the default window icon: a white V with a red, a green and a blue
+/// pixel on a dark badge, drawn for small sizes. `size` 24 or less gives the 16-pixel
+/// picture, larger the 48-pixel one.
+///
+/// # Panics
+///
+/// Never: the pictures are part of the crate and tested.
+#[must_use]
+pub fn vnce_icon(size: u32) -> Canvas {
+    let bytes = if size <= 24 { ICON_16 } else { ICON_48 };
+    Canvas::from_png(bytes).expect("the bundled icon is a valid PNG")
+}
+
+/// A winit icon from a canvas.
+fn winit_icon(canvas: &Canvas) -> Option<Icon> {
+    let rgba: Vec<u8> = canvas
+        .pixels()
+        .iter()
+        .flat_map(|p| [p.r, p.g, p.b, p.a])
+        .collect();
+    Icon::from_rgba(rgba, canvas.width(), canvas.height()).ok()
+}
+
+/// Sets the window's icons: the game's own, or the VNCE icon (on Windows the small picture
+/// for the title bar and the large one for the taskbar).
+fn with_icons(
+    attributes: winit::window::WindowAttributes,
+    icon: Option<&Canvas>,
+) -> winit::window::WindowAttributes {
+    if let Some(icon) = icon {
+        return attributes.with_window_icon(winit_icon(icon));
+    }
+    #[cfg(windows)]
+    {
+        use winit::platform::windows::WindowAttributesExtWindows;
+        attributes
+            .with_window_icon(winit_icon(&vnce_icon(16)))
+            .with_taskbar_icon(winit_icon(&vnce_icon(48)))
+    }
+    #[cfg(not(windows))]
+    {
+        attributes.with_window_icon(winit_icon(&vnce_icon(48)))
+    }
+}
+
 /// The size a window opens with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowSize {
@@ -53,7 +103,9 @@ pub struct WindowOptions {
     pub font_size: f32,
     /// Start in (borderless) fullscreen. F11 and Alt+Enter switch at any time.
     pub fullscreen: bool,
-    /// The window and taskbar icon (RGBA).
+    /// The window and taskbar icon (RGBA). `None` shows the VNCE icon (a white V with a
+    /// red, a green and a blue pixel; see [`vnce_icon`]). Windows and X11 show it; macOS
+    /// takes the icon of the app bundle and Wayland that of the `.desktop` file instead.
     pub icon: Option<Canvas>,
     /// Wait for the screen's refresh before showing a frame (no tearing). Without it
     /// frames are shown at once, as fast as the game's frame limit allows.
@@ -504,16 +556,7 @@ impl ApplicationHandler for App {
         if options.fullscreen {
             attributes = attributes.with_fullscreen(Some(Fullscreen::Borderless(None)));
         }
-        if let Some(icon) = &options.icon {
-            let rgba: Vec<u8> = icon
-                .pixels()
-                .iter()
-                .flat_map(|p| [p.r, p.g, p.b, p.a])
-                .collect();
-            if let Ok(icon) = Icon::from_rgba(rgba, icon.width(), icon.height()) {
-                attributes = attributes.with_window_icon(Some(icon));
-            }
-        }
+        attributes = with_icons(attributes, options.icon.as_ref());
         match event_loop.create_window(attributes) {
             Ok(window) => self.window = Some(Arc::new(window)),
             Err(error) => self.error = Some(error.to_string()),
