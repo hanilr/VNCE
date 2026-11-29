@@ -272,15 +272,23 @@ ECS):
 `vnce_audio` (feature `audio` of `vnce`, off by default because Linux builds need the ALSA
 development files):
 
-- `Mixer`: up to 32 voices with volume, pan, speed (linear interpolation, which also
-  converts sample rates), looping, fades, music / effects groups, master volume, mute and
-  a soft limiter. It needs no device, so it is tested offline and can render to WAV.
+- `Mixer`: up to 32 voices with volume, pan, speed (cubic Catmull-Rom interpolation
+  since Phase 25, linear before; it also converts sample rates the sounds were not
+  converted from), looping, fades (levels in `f64`, so long fades end on time), music /
+  effects groups, master volume, mute and a soft limiter. It mixes in `f32`, which keeps
+  its error more than 140 dB below the signal (measured in Phase 25). It needs no device,
+  so it is tested offline and can render to WAV.
 - `Audio` (feature `output`): `cpal` on the default device, any sample format, a small
   buffer where allowed. The game thread sends requests through a channel; the audio
   thread mixes without blocking or allocating and publishes which voices play. No device
-  means an error, never a panic.
-- `Sound`: own WAV decoder (8 / 16 / 24 / 32-bit integer, float, extensible) and encoder;
-  OGG Vorbis with `lewton` (feature `ogg`).
+  means an error, never a panic. Sounds at another rate than the device's are converted
+  once on the game thread (`Audio::prepare`, kept while the sound exists), so the audio
+  thread copies samples at speed 1.
+- `Sound`: own WAV decoder (8 / 16 / 24 / 32-bit integer, 32 / 64-bit float, extensible)
+  and encoder; OGG Vorbis with `lewton` (feature `ogg`). `Sound::resampled` converts the
+  sample rate with a Kaiser-windowed sinc (16 zero crossings, 256 interpolated phases):
+  distortion more than 100 dB below the signal, nothing folded back from above the new
+  Nyquist frequency, about 0.1 s per minute of stereo.
 - `Synth`: retro sound effects in code (square, saw, triangle, sine, noise; ADSR, slides,
   pitch jump, vibrato, low-pass) with seeded presets; `Melody` renders tunes from note
   names for seamless music loops.
@@ -417,7 +425,8 @@ an `FpsOverlay` for debugging.
    [`plans/2026-11-25-phase-23-assets-and-sounds.md`](plans/2026-11-25-phase-23-assets-and-sounds.md).
 24. **Phase 24 (planned):** Mobile platforms (Android and iOS) — see
    [`plans/2026-11-25-phase-24-mobile.md`](plans/2026-11-25-phase-24-mobile.md).
-25. **Phase 25 (research done, decision open):** Higher bit depths and sample rates for sound — see
+25. **Phase 25:** Higher bit depths and sample rates for sound: research, then exact fades,
+   sinc resampling and 64-bit float WAV — see
    [`plans/2026-11-25-phase-25-high-resolution-audio.md`](plans/2026-11-25-phase-25-high-resolution-audio.md).
 26. **Phase 26 (planned):** The VNCE logo as the default icon — see
    [`plans/2026-11-25-phase-26-default-icon.md`](plans/2026-11-25-phase-26-default-icon.md).

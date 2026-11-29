@@ -35,7 +35,12 @@ assert!(music.duration().as_secs_f32() > 3.0);
 ```
 
 Sound files work too: `Sound::load("boom.wav")`, or `Sound::decode(bytes)` for files
-embedded with `include_bytes!`. OGG Vorbis needs the `ogg` feature.
+embedded with `include_bytes!`. OGG Vorbis needs the `ogg` feature. Files can have any
+sample rate: `Audio` converts each sound once to the device's rate (usually 48 kHz) at
+its first play, with no audible loss. For long music, call `audio.prepare(&music, true)`
+while the game loads, so the first play does not wait (about 0.1 s per minute). Rates
+above 48 kHz bring nothing a player can hear; 44.1 or 48 kHz files are the right
+choice.
 
 ## Playing sounds
 

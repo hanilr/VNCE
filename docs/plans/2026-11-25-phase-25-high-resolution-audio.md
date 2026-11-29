@@ -3,8 +3,8 @@
 **Date:** 2026-11-25
 **Status:** Research done on 2026-11-29 (the user asked on 2026-11-25 to research whether
 higher bit depths can be supported, and started the research on 2026-11-29); the report
-is at the end. On 2026-11-29 the user approved recommendations 1, 2 and 3; they are
-being implemented (see "Implementation" below).
+is at the end. On 2026-11-29 the user approved recommendations 1, 2 and 3; they were
+done the same day (see "Implementation" and "Results" below).
 
 ## Goal
 
@@ -208,3 +208,31 @@ No new dependencies. Steps, one commit each:
      speeds other than 1 and for sounds the mixer still has to convert (`Mixer` used
      without `Audio`); at speed 1 with the right rate, samples are copied exactly.
 3. **Docs, measurements again with the new code, changelog, closing.**
+
+## Results (2026-11-29)
+
+- **Step 1** (3d08821): voice levels, targets and ramps in `f64`; a 60 s fade is at 0.5
+  after 30 s and ends after 60 s (a test checks it). 64-bit float WAV decodes.
+- **Step 2** (e2b4ba5): `Sound::resampled`, `Audio::prepare` (used by `play` /
+  `play_with`, a cache of up to 64 converted sounds keyed by the original's samples,
+  dropped with the original), the mixer on a Catmull-Rom curve. Measured with the same
+  program as the report, against a sine at -6 dBFS:
+
+  | Source | Tone | Mixer before (linear) | Mixer now (cubic) | `Sound::resampled` |
+  |---|---|---|---|---|
+  | 44.1 kHz | 1 kHz | -62.4 dB | -89.5 dB | -109.3 dB |
+  | 44.1 kHz | 10 kHz | -20.4 dB | -26.4 dB | -110.9 dB |
+  | 44.1 kHz | 15 kHz | -11.1 dB | -13.8 dB | -108.1 dB |
+  | 22.05 kHz | 5 kHz | -20.4 dB | -26.4 dB | -110.9 dB |
+
+  Ultrasonic content after `resampled`: a 30 kHz tone of a 96 kHz file leaves -101 dBFS
+  at 18 kHz (before: -9 dBFS), 60 kHz of a 192 kHz file -118 dBFS. Converting a minute
+  of stereo 44.1 kHz sound: 82 ms. Mixer cost per voice and frame, old and new builds
+  run in turns: 2.6 ns before (linear); now 2.3 ns at the device rate and speed 1 (the
+  usual case with `Audio`) and 4.6 ns when it interpolates (about 0.7 % of a core for 32
+  voices at 48 kHz).
+- **Step 3**: ARCHITECTURE, the sound chapter of the tutorial, the changelog, this
+  plan.
+
+Not done, as recommended: FLAC (only if wanted later), an `f64` mixer, higher output
+rates, dither.

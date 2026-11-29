@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Higher bit depths and sample rates (Phase 25): a research report
+  (`docs/plans/2026-11-25-phase-25-high-resolution-audio.md`) measured the `f32` mixer
+  more than 140 dB below the signal (no `f64` mixer needed) and found the audible weak
+  points, fixed below.
+- `Sound::resampled(rate, looping)`: sample rate conversion with a windowed sinc. A 10 kHz
+  tone converted from 44.1 to 48 kHz keeps distortion and noise 110 dB below it (with
+  the mixer's linear interpolation: 20 dB), and sounds above the new Nyquist frequency
+  are removed instead of folding back into the audible range.
+- `Audio::prepare(&sound, looping)`: converts a sound to the device's rate once and keeps
+  the result while the sound exists; `Audio::play` and `play_with` use it, so files of
+  any rate play cleanly.
+- 64-bit float WAV files decode.
+
+### Changed
+
+- The mixer interpolates speed changes (and rates it still converts) on a cubic
+  Catmull-Rom curve instead of a line; at speed 1 and the mixer's rate it copies samples
+  and mixes about 10 % faster than before.
+
+### Fixed
+
+- Long fades end on time: voice levels are kept in `f64` (a 60 s fade ended about a
+  second early in `f32`).
+
 ## [0.4.0] - 2026-11-29
 
 ### Added
