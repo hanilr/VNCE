@@ -984,16 +984,16 @@ mod tests {
                 .bg(Color::rgb(0, 0, 0)),
         );
         let picture = Canvas::filled(4, 4, Rgba::rgb(0, 255, 0));
-        let frame = FrameView {
-            buffer: &buffer,
-            images: vec![ImageView::Pixels {
+        let frame = FrameView::new(
+            &buffer,
+            vec![ImageView::Pixels {
                 area: Rect::new(0, 1, 2, 1),
                 canvas: &picture,
                 changed: true,
             }],
-            full_redraw: true,
-            cell_pixels: (cw as u16, ch as u16),
-        };
+            true,
+            (cw as u16, ch as u16),
+        );
         let mut target = RenderTarget::new(&gpu, layout.target.0, layout.target.1);
         renderer.render(gpu.device(), gpu.queue(), target.view(), &frame, layout);
         let mut canvas = Canvas::new(0, 0);
@@ -1021,10 +1021,12 @@ mod tests {
             "the picture over the cells"
         );
         // An unchanged picture stays; one that is gone is forgotten.
-        let frame = FrameView {
-            images: Vec::new(),
-            ..frame
-        };
+        let frame = FrameView::new(
+            frame.buffer,
+            Vec::new(),
+            frame.full_redraw,
+            frame.cell_pixels,
+        );
         renderer.render(gpu.device(), gpu.queue(), target.view(), &frame, layout);
         assert!(renderer.pictures.is_empty());
     }
@@ -1045,16 +1047,16 @@ mod tests {
         let area = Rect::new(0, 0, 4, 2);
         let mut picture = Canvas::filled(64, 64, Rgba::rgb(0, 0, 255));
         let mut draw = |renderer: &mut Renderer, picture: &Canvas, changed| {
-            let frame = FrameView {
-                buffer: &buffer,
-                images: vec![ImageView::Pixels {
+            let frame = FrameView::new(
+                &buffer,
+                vec![ImageView::Pixels {
                     area,
                     canvas: picture,
                     changed,
                 }],
-                full_redraw: true,
-                cell_pixels: (cw as u16, ch as u16),
-            };
+                true,
+                (cw as u16, ch as u16),
+            );
             renderer.render(gpu.device(), gpu.queue(), target.view(), &frame, layout);
             let mut canvas = Canvas::new(0, 0);
             target.read_into(&gpu, &mut canvas).unwrap();
@@ -1150,12 +1152,7 @@ mod tests {
                 let style = Style::new().fg(Color::rgb(55 + shade, 200, 255 - shade));
                 buffer.set_string(0, y, &text[(frame as usize % 7)..], style);
             }
-            let view = FrameView {
-                buffer: &buffer,
-                images: Vec::new(),
-                full_redraw: false,
-                cell_pixels: (cw as u16, ch as u16),
-            };
+            let view = FrameView::new(&buffer, Vec::new(), false, (cw as u16, ch as u16));
             render(renderer, &view)
         });
 
@@ -1177,16 +1174,16 @@ mod tests {
                     let v = (frame % 256) as u8;
                     picture.clear(Rgba::rgb(v, 255 - v, 128));
                 }
-                let view = FrameView {
-                    buffer: &empty,
-                    images: vec![ImageView::Pixels {
+                let view = FrameView::new(
+                    &empty,
+                    vec![ImageView::Pixels {
                         area,
                         canvas: &picture,
                         changed: true,
                     }],
-                    full_redraw: false,
-                    cell_pixels: (cw as u16, ch as u16),
-                };
+                    false,
+                    (cw as u16, ch as u16),
+                );
                 render(renderer, &view)
             });
         }

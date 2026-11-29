@@ -73,6 +73,7 @@ pub(crate) fn validate_update_rate(rate: u32) -> Result<(), ConfigError> {
 
 /// Configuration of [`run`](crate::run).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RunConfig {
     /// Updates per second (1 to [`MAX_RATE`]). Default: 60.
     pub update_rate: u32,
@@ -97,6 +98,65 @@ pub struct RunConfig {
     pub terminal: TerminalOptions,
 }
 
+/// Builder methods: `RunConfig::default().with_...(...)`.
+impl RunConfig {
+    /// Sets [`update_rate`](Self::update_rate).
+    #[must_use]
+    pub fn with_update_rate(mut self, update_rate: u32) -> Self {
+        self.update_rate = update_rate;
+        self
+    }
+
+    /// Sets [`fps`](Self::fps).
+    #[must_use]
+    pub fn with_fps(mut self, fps: FpsLimit) -> Self {
+        self.fps = fps;
+        self
+    }
+
+    /// Sets [`max_frame_time`](Self::max_frame_time).
+    #[must_use]
+    pub fn with_max_frame_time(mut self, max_frame_time: Duration) -> Self {
+        self.max_frame_time = max_frame_time;
+        self
+    }
+
+    /// Sets [`quit_on_ctrl_c`](Self::quit_on_ctrl_c).
+    #[must_use]
+    pub fn with_quit_on_ctrl_c(mut self, quit_on_ctrl_c: bool) -> Self {
+        self.quit_on_ctrl_c = quit_on_ctrl_c;
+        self
+    }
+
+    /// Sets [`pause_on_focus_lost`](Self::pause_on_focus_lost).
+    #[must_use]
+    pub fn with_pause_on_focus_lost(mut self, pause_on_focus_lost: bool) -> Self {
+        self.pause_on_focus_lost = pause_on_focus_lost;
+        self
+    }
+
+    /// Sets [`key_hold_timeout`](Self::key_hold_timeout).
+    #[must_use]
+    pub fn with_key_hold_timeout(mut self, key_hold_timeout: Duration) -> Self {
+        self.key_hold_timeout = key_hold_timeout;
+        self
+    }
+
+    /// Sets [`max_events_per_frame`](Self::max_events_per_frame).
+    #[must_use]
+    pub fn with_max_events_per_frame(mut self, max_events_per_frame: usize) -> Self {
+        self.max_events_per_frame = max_events_per_frame;
+        self
+    }
+
+    /// Sets [`terminal`](Self::terminal).
+    #[must_use]
+    pub fn with_terminal(mut self, terminal: TerminalOptions) -> Self {
+        self.terminal = terminal;
+        self
+    }
+}
+
 impl Default for RunConfig {
     fn default() -> Self {
         Self {
@@ -107,11 +167,9 @@ impl Default for RunConfig {
             pause_on_focus_lost: false,
             key_hold_timeout: Duration::from_millis(500),
             max_events_per_frame: 1024,
-            terminal: TerminalOptions {
-                focus_events: true,
-                keyboard_enhancement: true,
-                ..TerminalOptions::default()
-            },
+            terminal: TerminalOptions::default()
+                .with_focus_events(true)
+                .with_keyboard_enhancement(true),
         }
     }
 }

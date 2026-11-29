@@ -103,31 +103,27 @@ mod real {
             let rate = audio.as_ref().map_or(44_100, Audio::sample_rate);
             let effect = |preset, seed| Synth::preset(preset, seed).render(rate);
             let chime = |frequency: f32, volume: f32| {
-                Synth {
-                    wave: Wave::Triangle,
-                    frequency,
-                    jump_time: 0.06,
-                    jump_ratio: 1.5,
-                    attack: 0.003,
-                    decay: 0.45,
-                    sustain: 0.0,
-                    release: 0.3,
-                    vibrato_depth: 0.003,
-                    vibrato_speed: 6.0,
-                    volume,
-                    ..Synth::default()
-                }
-                .render(rate)
+                Synth::default()
+                    .with_wave(Wave::Triangle)
+                    .with_frequency(frequency)
+                    .with_jump_time(0.06)
+                    .with_jump_ratio(1.5)
+                    .with_attack(0.003)
+                    .with_decay(0.45)
+                    .with_sustain(0.0)
+                    .with_release(0.3)
+                    .with_vibrato_depth(0.003)
+                    .with_vibrato_speed(6.0)
+                    .with_volume(volume)
+                    .render(rate)
             };
-            let crash = Synth {
-                frequency: 60.0,
-                slide: -0.25,
-                low_pass: 700.0,
-                decay: 1.2,
-                release: 0.8,
-                volume: 0.8,
-                ..Synth::preset(Preset::Explosion, 9)
-            };
+            let crash = Synth::preset(Preset::Explosion, 9)
+                .with_frequency(60.0)
+                .with_slide(-0.25)
+                .with_low_pass(700.0)
+                .with_decay(1.2)
+                .with_release(0.8)
+                .with_volume(0.8);
             let effects = vec![
                 (Sfx::Ring, chime(987.8, 0.5)),
                 (Sfx::Checkpoint, chime(1318.5, 0.6)),
@@ -143,36 +139,30 @@ mod real {
                     .render(notes, rate)
                     .unwrap_or_else(|_| silent())
             };
-            let pad = Synth {
-                wave: Wave::Saw,
-                attack: 0.8,
-                decay: 0.6,
-                sustain: 0.6,
-                release: 1.0,
-                low_pass: 900.0,
-                vibrato_depth: 0.004,
-                vibrato_speed: 2.5,
-                volume: 0.12,
-                ..Synth::default()
-            };
-            let bell = Synth {
-                wave: Wave::Triangle,
-                attack: 0.005,
-                decay: 0.6,
-                sustain: 0.1,
-                release: 0.5,
-                volume: 0.22,
-                ..Synth::default()
-            };
-            let bass = Synth {
-                wave: Wave::Sine,
-                attack: 0.03,
-                decay: 0.4,
-                sustain: 0.5,
-                release: 0.4,
-                volume: 0.3,
-                ..Synth::default()
-            };
+            let pad = Synth::default()
+                .with_wave(Wave::Saw)
+                .with_attack(0.8)
+                .with_decay(0.6)
+                .with_sustain(0.6)
+                .with_release(1.0)
+                .with_low_pass(900.0)
+                .with_vibrato_depth(0.004)
+                .with_vibrato_speed(2.5)
+                .with_volume(0.12);
+            let bell = Synth::default()
+                .with_wave(Wave::Triangle)
+                .with_attack(0.005)
+                .with_decay(0.6)
+                .with_sustain(0.1)
+                .with_release(0.5)
+                .with_volume(0.22);
+            let bass = Synth::default()
+                .with_wave(Wave::Sine)
+                .with_attack(0.03)
+                .with_decay(0.4)
+                .with_sustain(0.5)
+                .with_release(0.4)
+                .with_volume(0.3);
             // Original tunes: a wide, open one for the menus and a light, moving one for
             // flying.
             let menu = vec![
@@ -229,12 +219,10 @@ mod real {
                 let looped = |sound: &Sound, volume: f32| {
                     audio.play_with(
                         sound,
-                        PlayOptions {
-                            looping: true,
-                            volume,
-                            fade_in: Duration::from_millis(600),
-                            ..PlayOptions::default()
-                        },
+                        PlayOptions::default()
+                            .with_looping(true)
+                            .with_volume(volume)
+                            .with_fade_in(Duration::from_millis(600)),
                     )
                 };
                 *engine = Some((looped(&self.hum, 0.45), looped(&self.wind, 0.0)));
@@ -275,10 +263,7 @@ mod real {
             for sound in tracks {
                 playing.push(audio.play_with(
                     sound,
-                    PlayOptions {
-                        fade_in: Duration::from_millis(1500),
-                        ..PlayOptions::music()
-                    },
+                    PlayOptions::music().with_fade_in(Duration::from_millis(1500)),
                 ));
             }
         }

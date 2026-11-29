@@ -89,11 +89,9 @@ impl Backend for Window {
         Ok(())
     }
     fn terminal_info(&self) -> TerminalInfo {
-        TerminalInfo {
-            native_window: true,
-            cell_pixels: Some((4, 8)),
-            ..TerminalInfo::default()
-        }
+        TerminalInfo::default()
+            .with_native_window(true)
+            .with_cell_pixels(Some((4, 8)))
     }
     fn present(&mut self, frame: &FrameView<'_>) -> Option<io::Result<()>> {
         let mut counts = self.0.lock().unwrap();

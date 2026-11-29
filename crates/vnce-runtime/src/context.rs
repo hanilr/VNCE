@@ -482,10 +482,7 @@ mod tests {
         let mut ctx = context();
         assert!(!ctx.is_windowed());
         assert_eq!(ctx.window_state(), None, "a terminal has no window");
-        ctx.window_state = Some(WindowState {
-            cursor_visible: true,
-            ..WindowState::default()
-        });
+        ctx.window_state = Some(WindowState::default().with_cursor_visible(true));
         ctx.set_fullscreen(true);
         ctx.set_cursor_visible(false);
         ctx.set_title("Game");

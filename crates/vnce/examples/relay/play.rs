@@ -703,10 +703,7 @@ impl Play {
                 frame,
                 x,
                 y,
-                BlitOptions {
-                    flip_x: player.facing_left,
-                    ..BlitOptions::default()
-                },
+                BlitOptions::default().with_flip_x(player.facing_left),
             );
         }
 

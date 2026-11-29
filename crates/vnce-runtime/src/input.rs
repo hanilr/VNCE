@@ -747,11 +747,7 @@ mod tests {
     const MS: Duration = Duration::from_millis(1);
 
     fn key(code: KeyCode, kind: KeyEventKind) -> Event {
-        Event::Key(KeyEvent {
-            code,
-            modifiers: KeyModifiers::NONE,
-            kind,
-        })
+        Event::Key(KeyEvent::new(code, KeyModifiers::NONE, kind))
     }
 
     fn mouse(kind: MouseEventKind) -> Event {

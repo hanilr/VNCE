@@ -70,6 +70,7 @@ impl Bounds {
 
 /// Options for [`Canvas::blit`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct BlitOptions {
     /// Mirror the source horizontally.
     pub flip_x: bool,
@@ -79,6 +80,37 @@ pub struct BlitOptions {
     pub color_key: Option<Rgba>,
     /// Extra opacity multiplied into every source pixel (255 = unchanged).
     pub opacity: u8,
+}
+
+/// Builder methods: `BlitOptions::default().with_...(...)`.
+impl BlitOptions {
+    /// Sets [`flip_x`](Self::flip_x).
+    #[must_use]
+    pub fn with_flip_x(mut self, flip_x: bool) -> Self {
+        self.flip_x = flip_x;
+        self
+    }
+
+    /// Sets [`flip_y`](Self::flip_y).
+    #[must_use]
+    pub fn with_flip_y(mut self, flip_y: bool) -> Self {
+        self.flip_y = flip_y;
+        self
+    }
+
+    /// Sets [`color_key`](Self::color_key).
+    #[must_use]
+    pub fn with_color_key(mut self, color_key: Option<Rgba>) -> Self {
+        self.color_key = color_key;
+        self
+    }
+
+    /// Sets [`opacity`](Self::opacity).
+    #[must_use]
+    pub fn with_opacity(mut self, opacity: u8) -> Self {
+        self.opacity = opacity;
+        self
+    }
 }
 
 impl Default for BlitOptions {

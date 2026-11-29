@@ -121,11 +121,7 @@ fn lists_keep_wide_symbols_whole() {
 }
 
 fn press(code: KeyCode) -> Event {
-    Event::Key(KeyEvent {
-        code,
-        modifiers: KeyModifiers::NONE,
-        kind: KeyEventKind::Press,
-    })
+    Event::Key(KeyEvent::new(code, KeyModifiers::NONE, KeyEventKind::Press))
 }
 
 #[test]

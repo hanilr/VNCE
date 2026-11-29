@@ -69,17 +69,16 @@ assert_eq!(buffer.cell(1, 0).unwrap().symbol(), "M");
 
 ## The configuration
 
-`RunConfig` changes how the loop runs; every field has a sensible default:
+`RunConfig` changes how the loop runs; every setting has a sensible default, and a
+`with_...` method changes it:
 
 ```rust
 use vnce::vnce_runtime::{FpsLimit, RunConfig};
 
-let config = RunConfig {
-    update_rate: 60,                 // updates per second
-    fps: FpsLimit::Fixed(120),       // frames per second (or FpsLimit::Unlimited)
-    pause_on_focus_lost: true,       // stop updating when the window loses focus
-    ..RunConfig::default()
-};
+let config = RunConfig::default()
+    .with_update_rate(60) // updates per second
+    .with_fps(FpsLimit::Fixed(120)) // frames per second (or FpsLimit::Unlimited)
+    .with_pause_on_focus_lost(true); // stop updating when the window loses focus
 assert!(config.validate().is_ok());
 ```
 

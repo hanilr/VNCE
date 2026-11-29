@@ -20,11 +20,11 @@ use vnce::vnce_term::{Frame, Terminal, TerminalOptions};
 const FRAME_TIME: Duration = Duration::from_millis(50);
 
 fn main() -> io::Result<()> {
-    let mut terminal = Terminal::enter_with(TerminalOptions {
-        mouse_capture: true,
-        focus_events: true,
-        ..TerminalOptions::default()
-    })?;
+    let mut terminal = Terminal::enter_with(
+        TerminalOptions::default()
+            .with_mouse_capture(true)
+            .with_focus_events(true),
+    )?;
     let color_depth = terminal.capabilities().color_depth;
     let mut last_event = String::from("(none yet)");
     let mut next_frame = Instant::now();

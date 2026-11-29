@@ -4,6 +4,7 @@ use vnce_core::ColorDepth;
 
 /// Features supported by the terminal, used to adapt the output.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Capabilities {
     /// Number of colors the terminal can display. Colors are downsampled to this depth.
     pub color_depth: ColorDepth,
@@ -17,6 +18,30 @@ pub struct Capabilities {
     /// [`TerminalOptions::keyboard_enhancement`](crate::TerminalOptions) is enabled and the
     /// terminal supports the kitty keyboard protocol.
     pub key_release_events: bool,
+}
+
+/// Builder methods: `Capabilities::default().with_...(...)`.
+impl Capabilities {
+    /// Sets [`color_depth`](Self::color_depth).
+    #[must_use]
+    pub fn with_color_depth(mut self, color_depth: ColorDepth) -> Self {
+        self.color_depth = color_depth;
+        self
+    }
+
+    /// Sets [`synchronized_output`](Self::synchronized_output).
+    #[must_use]
+    pub fn with_synchronized_output(mut self, synchronized_output: bool) -> Self {
+        self.synchronized_output = synchronized_output;
+        self
+    }
+
+    /// Sets [`key_release_events`](Self::key_release_events).
+    #[must_use]
+    pub fn with_key_release_events(mut self, key_release_events: bool) -> Self {
+        self.key_release_events = key_release_events;
+        self
+    }
 }
 
 impl Default for Capabilities {

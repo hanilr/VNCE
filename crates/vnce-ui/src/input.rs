@@ -515,11 +515,7 @@ mod tests {
     use crate::test_support::rows;
 
     fn key(code: KeyCode) -> KeyEvent {
-        KeyEvent {
-            code,
-            modifiers: KeyModifiers::NONE,
-            kind: KeyEventKind::Press,
-        }
+        KeyEvent::new(code, KeyModifiers::NONE, KeyEventKind::Press)
     }
 
     fn render(input: &TextInput<'_>, state: &mut TextInputState, width: u16) -> Buffer {

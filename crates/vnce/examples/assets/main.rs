@@ -383,11 +383,7 @@ mod tests {
     use super::{Demo, FOLDER, Level};
 
     fn key(code: KeyCode) -> Event {
-        Event::Key(KeyEvent {
-            code,
-            modifiers: KeyModifiers::NONE,
-            kind: KeyEventKind::Press,
-        })
+        Event::Key(KeyEvent::new(code, KeyModifiers::NONE, KeyEventKind::Press))
     }
 
     /// Walks, switches to a pack and walks on, then quits.

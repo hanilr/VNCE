@@ -128,10 +128,7 @@ fn sink_terminal(depth: ColorDepth) -> io::Result<Terminal<Sink>> {
         size: Size::new(COLUMNS, ROWS),
         bytes: 0,
     };
-    let capabilities = Capabilities {
-        color_depth: depth,
-        ..Capabilities::default()
-    };
+    let capabilities = Capabilities::default().with_color_depth(depth);
     let mut terminal = Terminal::new(backend, capabilities)?;
     terminal.draw(|_| {})?;
     terminal.backend_mut().bytes = 0;
@@ -543,11 +540,7 @@ mod toolkit {
         let mut input = InputState::new(true, Duration::from_millis(500));
         let now = Instant::now();
         for code in [KeyCode::Char('d'), KeyCode::F(5)] {
-            let event = Event::Key(KeyEvent {
-                code,
-                modifiers: KeyModifiers::NONE,
-                kind: KeyEventKind::Press,
-            });
+            let event = Event::Key(KeyEvent::new(code, KeyModifiers::NONE, KeyEventKind::Press));
             input.handle_event(&event, now);
         }
         let start = Instant::now();
@@ -706,13 +699,11 @@ mod audio {
             let mut mixer = Mixer::new(RATE);
             mixer.play(&music, PlayOptions::music());
             for i in 1..MAX_VOICES {
-                let options = PlayOptions {
-                    looping: true,
-                    speed,
-                    pan: (i as f32 / MAX_VOICES as f32) * 2.0 - 1.0,
-                    volume: 0.1,
-                    ..PlayOptions::default()
-                };
+                let options = PlayOptions::default()
+                    .with_looping(true)
+                    .with_speed(speed)
+                    .with_pan((i as f32 / MAX_VOICES as f32) * 2.0 - 1.0)
+                    .with_volume(0.1);
                 mixer.play(&effect, options);
             }
             assert_eq!(mixer.playing(), MAX_VOICES);

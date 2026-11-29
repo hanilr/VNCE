@@ -39,11 +39,7 @@ impl Game for Probe {
 }
 
 fn key(code: KeyCode, kind: KeyEventKind) -> Event {
-    Event::Key(KeyEvent {
-        code,
-        modifiers: KeyModifiers::NONE,
-        kind,
-    })
+    Event::Key(KeyEvent::new(code, KeyModifiers::NONE, kind))
 }
 
 #[test]
@@ -58,10 +54,7 @@ fn presses_and_releases_are_seen_once() {
         driver.push_event(Duration::from_millis(at), key(code, kind));
     }
     let size = Size::new(10, 3);
-    let capabilities = Capabilities {
-        key_release_events: true,
-        ..Capabilities::default()
-    };
+    let capabilities = Capabilities::default().with_key_release_events(true);
     let terminal =
         Terminal::new(TestBackend::new(size.width, size.height), capabilities).expect("terminal");
     let mut probe = Probe {

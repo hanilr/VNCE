@@ -91,13 +91,7 @@ pub const ROUTE: [(KeyCode, u64); 8] = [
 pub fn walk(driver: &mut ScriptedDriver, start: u64) {
     let mut at = start;
     for (code, hold) in ROUTE {
-        let key = |kind| {
-            Event::Key(KeyEvent {
-                code,
-                modifiers: KeyModifiers::NONE,
-                kind,
-            })
-        };
+        let key = |kind| Event::Key(KeyEvent::new(code, KeyModifiers::NONE, kind));
         driver.push_event(Duration::from_millis(at), key(KeyEventKind::Press));
         driver.push_event(Duration::from_millis(at + hold), key(KeyEventKind::Release));
         at += hold + 100;
@@ -123,10 +117,7 @@ pub fn run(gpu: bool) {
             frames: FRAMES,
         };
         let bytes = Rc::new(Cell::new(0));
-        let capabilities = Capabilities {
-            key_release_events: true,
-            ..Capabilities::default()
-        };
+        let capabilities = Capabilities::default().with_key_release_events(true);
         let backend = Sink {
             size: Size::new(200, 60),
             bytes: Rc::clone(&bytes),
@@ -137,10 +128,7 @@ pub fn run(gpu: bool) {
         terminal.set_graphics_mode(mode);
         let mut driver = ScriptedDriver::new();
         walk(&mut driver, 200);
-        let config = RunConfig {
-            fps: FpsLimit::Fixed(60),
-            ..RunConfig::default()
-        };
+        let config = RunConfig::default().with_fps(FpsLimit::Fixed(60));
         let start = Instant::now();
         if let Err(error) = run_with(&mut game, config, terminal, driver) {
             println!("  {mode}: {error}");

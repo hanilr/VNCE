@@ -327,6 +327,7 @@ impl Mul for Mat4 {
 /// answers the questions a game asks without them: where a point appears in the picture
 /// ([`Camera3d::project`]) and which way a picture point looks ([`Camera3d::ray`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct Camera3d {
     /// Position.
     pub eye: Vec3,

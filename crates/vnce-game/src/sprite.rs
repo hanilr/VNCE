@@ -335,10 +335,7 @@ mod tests {
         assert_eq!((sheet.frame_count(), sheet.frame_size()), (2, (2, 1)));
         let mut target = Canvas::new(4, 1);
         sheet.draw(&mut target, 0, 0, 0, BlitOptions::default());
-        let flipped = BlitOptions {
-            flip_x: true,
-            ..BlitOptions::default()
-        };
+        let flipped = BlitOptions::default().with_flip_x(true);
         sheet.draw(&mut target, 0, 2, 0, flipped);
         sheet.draw(&mut target, 9, 0, 0, flipped);
         assert_eq!(

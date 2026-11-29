@@ -475,11 +475,7 @@ mod tests {
         for (offset, kind) in [(0, KeyEventKind::Press), (60, KeyEventKind::Release)] {
             driver.push_event(
                 Duration::from_millis(at + offset),
-                Event::Key(KeyEvent {
-                    code,
-                    modifiers: KeyModifiers::NONE,
-                    kind,
-                }),
+                Event::Key(KeyEvent::new(code, KeyModifiers::NONE, kind)),
             );
         }
     }
@@ -493,10 +489,7 @@ mod tests {
             game: SceneStack::new(scenes::Title::new(), shared),
             frames: 1200,
         };
-        let capabilities = Capabilities {
-            key_release_events: true,
-            ..Capabilities::default()
-        };
+        let capabilities = Capabilities::default().with_key_release_events(true);
         let terminal = Terminal::new(TestBackend::new(100, 34), capabilities)
             .expect("the test backend has a size");
         let mut driver = ScriptedDriver::new();
@@ -521,10 +514,7 @@ mod tests {
             game: SceneStack::new(scenes::Title::new(), shared),
             frames: 240,
         };
-        let capabilities = Capabilities {
-            key_release_events: true,
-            ..Capabilities::default()
-        };
+        let capabilities = Capabilities::default().with_key_release_events(true);
         let terminal = Terminal::new(TestBackend::new(80, 24), capabilities)
             .expect("the test backend has a size");
         let mut driver = ScriptedDriver::new();
@@ -547,10 +537,7 @@ mod tests {
             game: SceneStack::new(scenes::Title::new(), shared),
             frames: 120,
         };
-        let capabilities = Capabilities {
-            key_release_events: true,
-            ..Capabilities::default()
-        };
+        let capabilities = Capabilities::default().with_key_release_events(true);
         let terminal = Terminal::new(TestBackend::new(80, 24), capabilities)
             .expect("the test backend has a size");
         let mut driver = ScriptedDriver::new();

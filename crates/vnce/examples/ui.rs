@@ -712,11 +712,7 @@ mod tests {
     fn press(driver: &mut ScriptedDriver, at: u64, code: KeyCode) {
         driver.push_event(
             Duration::from_millis(at),
-            Event::Key(KeyEvent {
-                code,
-                modifiers: KeyModifiers::NONE,
-                kind: KeyEventKind::Press,
-            }),
+            Event::Key(KeyEvent::new(code, KeyModifiers::NONE, KeyEventKind::Press)),
         );
     }
 

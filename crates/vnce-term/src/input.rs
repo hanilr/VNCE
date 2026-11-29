@@ -81,6 +81,7 @@ pub enum ImeEvent {
 
 /// A keyboard event.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct KeyEvent {
     /// The key.
     pub code: KeyCode,
@@ -91,6 +92,16 @@ pub struct KeyEvent {
 }
 
 impl KeyEvent {
+    /// A `kind` event of the key `code` with `modifiers` held.
+    #[must_use]
+    pub fn new(code: KeyCode, modifiers: KeyModifiers, kind: KeyEventKind) -> Self {
+        Self {
+            code,
+            modifiers,
+            kind,
+        }
+    }
+
     /// Returns `true` for presses and repeats (not releases).
     #[must_use]
     pub fn is_press(&self) -> bool {

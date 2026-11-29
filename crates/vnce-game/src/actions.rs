@@ -432,11 +432,7 @@ mod tests {
     }
 
     fn press(input: &mut InputState, code: KeyCode) {
-        let event = Event::Key(KeyEvent {
-            code,
-            modifiers: KeyModifiers::NONE,
-            kind: KeyEventKind::Press,
-        });
+        let event = Event::Key(KeyEvent::new(code, KeyModifiers::NONE, KeyEventKind::Press));
         input.handle_event(&event, Instant::now());
     }
 

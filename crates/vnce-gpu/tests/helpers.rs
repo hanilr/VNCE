@@ -83,13 +83,7 @@ fn mesh_renderer_draws_with_depth_and_antialiasing() {
     let near = quad(-1.0, 0.0, 0.2, red);
     let far = quad(-1.0, 1.0, 0.8, blue);
     for msaa in [1, 4] {
-        let mut renderer = MeshRenderer::new(
-            &gpu,
-            MeshRendererOptions {
-                msaa,
-                ..MeshRendererOptions::default()
-            },
-        );
+        let mut renderer = MeshRenderer::new(&gpu, MeshRendererOptions::default().with_msaa(msaa));
         assert!(renderer.samples() <= msaa);
         let mut target = RenderTarget::new(&gpu, 8, 4);
         let draws = [
@@ -141,13 +135,7 @@ fn screen_quad(gpu: &Gpu, z: f32, normal: Option<[f32; 3]>, color: Rgba) -> Mesh
 
 /// Renders one mesh with `scene` onto a 4×4 target and returns the center pixel.
 fn render_center(gpu: &Gpu, mesh: &Mesh, scene: MeshScene, background: Rgba) -> Rgba {
-    let mut renderer = MeshRenderer::new(
-        gpu,
-        MeshRendererOptions {
-            msaa: 1,
-            ..MeshRendererOptions::default()
-        },
-    );
+    let mut renderer = MeshRenderer::new(gpu, MeshRendererOptions::default().with_msaa(1));
     renderer.set_scene(gpu, scene);
     assert_eq!(renderer.scene(), &scene);
     let mut target = RenderTarget::new(gpu, 4, 4);
@@ -167,14 +155,12 @@ fn mesh_light_brightens_faces_toward_the_sun() {
     let Some(gpu) = gpu() else { return };
     let white = Rgba::rgb(255, 255, 255);
     let background = Rgba::rgb(0, 0, 0);
-    let scene = MeshScene {
-        light: Some(Light {
-            direction: [0.0, 0.0, -3.0],
-            sun_color: [0.8, 0.8, 0.8],
-            ambient: [0.2, 0.2, 0.2],
-        }),
-        ..MeshScene::default()
-    };
+    let scene = MeshScene::default().with_light(Some(
+        Light::default()
+            .with_direction([0.0, 0.0, -3.0])
+            .with_sun_color([0.8, 0.8, 0.8])
+            .with_ambient([0.2, 0.2, 0.2]),
+    ));
     // Facing the sun: ambient + sun = 1. Facing away: ambient only, linear 0.2 = sRGB 124.
     let toward = screen_quad(&gpu, 0.5, Some([0.0, 0.0, -1.0]), white);
     assert_close(render_center(&gpu, &toward, scene, background), white);
@@ -197,10 +183,10 @@ fn mesh_fog_fades_far_pixels_to_the_fog_color() {
     let mist = Rgba::rgb(0, 0, 255);
     let quad = screen_quad(&gpu, 0.5, None, red);
     // The quad is about 10 units from the camera.
-    let fogged = |start, end, color| MeshScene {
-        fog: Some(Fog { color, start, end }),
-        camera: [0.0, 0.0, -9.5],
-        ..MeshScene::default()
+    let fogged = |start, end, color| {
+        MeshScene::default()
+            .with_fog(Some(Fog::new(color, start, end)))
+            .with_camera([0.0, 0.0, -9.5])
     };
     let background = Rgba::rgb(0, 0, 0);
     assert_close(

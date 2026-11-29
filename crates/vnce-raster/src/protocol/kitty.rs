@@ -18,6 +18,7 @@ const CHUNK: usize = 4096;
 
 /// How to place a transmitted image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Placement {
     /// Image id (1 or more). Sending an image with an existing id replaces it.
     pub id: u32,
@@ -27,6 +28,26 @@ pub struct Placement {
     pub rows: u16,
     /// Stacking order: negative values are drawn below text, others above.
     pub z_index: i32,
+}
+
+impl Placement {
+    /// Image `id` (1 or more) placed over `columns` × `rows` cells, above text.
+    #[must_use]
+    pub fn new(id: u32, columns: u16, rows: u16) -> Self {
+        Self {
+            id,
+            columns,
+            rows,
+            z_index: 0,
+        }
+    }
+
+    /// Sets [`z_index`](Self::z_index).
+    #[must_use]
+    pub fn with_z_index(mut self, z_index: i32) -> Self {
+        self.z_index = z_index;
+        self
+    }
 }
 
 /// How the pixel data is compressed.
@@ -45,11 +66,29 @@ pub enum Compression {
 
 /// How [`transmit_and_place_with`] encodes the pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Options {
     /// Send RGB instead of RGBA when every pixel is opaque (a quarter less data).
     pub rgb_when_opaque: bool,
     /// How the pixels are compressed.
     pub compression: Compression,
+}
+
+/// Builder methods: `Options::default().with_...(...)`.
+impl Options {
+    /// Sets [`rgb_when_opaque`](Self::rgb_when_opaque).
+    #[must_use]
+    pub fn with_rgb_when_opaque(mut self, rgb_when_opaque: bool) -> Self {
+        self.rgb_when_opaque = rgb_when_opaque;
+        self
+    }
+
+    /// Sets [`compression`](Self::compression).
+    #[must_use]
+    pub fn with_compression(mut self, compression: Compression) -> Self {
+        self.compression = compression;
+        self
+    }
 }
 
 impl Default for Options {

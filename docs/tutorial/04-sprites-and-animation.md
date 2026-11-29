@@ -28,7 +28,7 @@ assert_eq!((hero.width(), hero.height()), (8, 6));
 
 // Draw it into the world, mirrored when walking left.
 let mut world = Canvas::filled(32, 16, Rgba::rgb(20, 18, 30));
-let options = BlitOptions { flip_x: true, ..BlitOptions::default() };
+let options = BlitOptions::default().with_flip_x(true);
 world.blit(&hero, 4, 5, options);
 ```
 

@@ -237,6 +237,7 @@ pub enum Quality {
 
 /// Options for [`Canvas::render`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct RenderOptions {
     /// Speed / quality trade-off of the two-color modes.
     pub quality: Quality,
@@ -245,6 +246,30 @@ pub struct RenderOptions {
     /// Color behind semi-transparent pixels when the cell has no RGB background of its
     /// own. Default: black.
     pub background: Rgba,
+}
+
+/// Builder methods: `RenderOptions::default().with_...(...)`.
+impl RenderOptions {
+    /// Sets [`quality`](Self::quality).
+    #[must_use]
+    pub fn with_quality(mut self, quality: Quality) -> Self {
+        self.quality = quality;
+        self
+    }
+
+    /// Sets [`dither`](Self::dither).
+    #[must_use]
+    pub fn with_dither(mut self, dither: bool) -> Self {
+        self.dither = dither;
+        self
+    }
+
+    /// Sets [`background`](Self::background).
+    #[must_use]
+    pub fn with_background(mut self, background: Rgba) -> Self {
+        self.background = background;
+        self
+    }
 }
 
 impl Default for RenderOptions {

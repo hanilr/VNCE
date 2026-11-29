@@ -20,6 +20,7 @@ pub enum Group {
 
 /// How a sound is played.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct PlayOptions {
     /// Volume, `1.0` is the sound as recorded.
     pub volume: f32,
@@ -33,6 +34,51 @@ pub struct PlayOptions {
     pub group: Group,
     /// Time to fade in from silence (zero to start at full volume).
     pub fade_in: Duration,
+}
+
+/// Builder methods: `PlayOptions::default().with_...(...)`.
+impl PlayOptions {
+    /// Sets [`volume`](Self::volume).
+    #[must_use]
+    pub fn with_volume(mut self, volume: f32) -> Self {
+        self.volume = volume;
+        self
+    }
+
+    /// Sets [`pan`](Self::pan).
+    #[must_use]
+    pub fn with_pan(mut self, pan: f32) -> Self {
+        self.pan = pan;
+        self
+    }
+
+    /// Sets [`speed`](Self::speed).
+    #[must_use]
+    pub fn with_speed(mut self, speed: f32) -> Self {
+        self.speed = speed;
+        self
+    }
+
+    /// Sets [`looping`](Self::looping).
+    #[must_use]
+    pub fn with_looping(mut self, looping: bool) -> Self {
+        self.looping = looping;
+        self
+    }
+
+    /// Sets [`group`](Self::group).
+    #[must_use]
+    pub fn with_group(mut self, group: Group) -> Self {
+        self.group = group;
+        self
+    }
+
+    /// Sets [`fade_in`](Self::fade_in).
+    #[must_use]
+    pub fn with_fade_in(mut self, fade_in: Duration) -> Self {
+        self.fade_in = fade_in;
+        self
+    }
 }
 
 impl Default for PlayOptions {

@@ -36,6 +36,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   texture, view}` are hidden, for the native window only, and `Gpu::sample_count` is
   private. Your own `wgpu` render passes are no longer possible; `ShaderQuad` and
   `MeshRenderer` stay.
+- Option, configuration and report structs are `#[non_exhaustive]`, so new settings are
+  not breaking changes: they can no longer be written as struct literals outside their
+  crate. Settings games fill in have `with_*` methods instead
+  (`RunConfig::default().with_fps(FpsLimit::Fixed(120))`), and fields stay public to
+  read and to change on a `let mut` value: `PlayOptions`, `Synth`, `GpuOptions`,
+  `MeshRendererOptions`, `MeshScene`, `Light`, `BlitOptions`, `RenderOptions`,
+  `kitty::Options`, `SixelOptions`, `RunConfig`, `Capabilities`, `TerminalOptions`,
+  `TerminalInfo`, `WindowState` and `WindowOptions`. New constructors: `Fog::new`,
+  `kitty::Placement::new` (with `with_z_index`), `KeyEvent::new`, `FrameView::new`.
+  Also `#[non_exhaustive]`: `Melody`, `Camera3d`, `Particle`, `GpuInfo`, `MeshDraw`,
+  `GlyphBitmap`, `LineMetrics`, `GamepadEvent`.
 
 ## [0.6.0] - 2026-11-29
 

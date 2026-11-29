@@ -1272,10 +1272,8 @@ impl Play {
                 let (fw, fh) = self.player_sheet.frame_size();
                 let left = (at.0 - fw as f32 / 2.0).round() as i32;
                 let top = at.1.round() as i32 - fh as i32 + 1;
-                let options = BlitOptions {
-                    flip_x: player.facing.left == player.facing.toward,
-                    ..BlitOptions::default()
-                };
+                let options =
+                    BlitOptions::default().with_flip_x(player.facing.left == player.facing.toward);
                 self.player_sheet.draw(world, frame, left, top, options);
                 // Remember the player's pixels, to find what covers them later.
                 let mut pixels = Vec::with_capacity((fw * fh) as usize);

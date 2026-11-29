@@ -99,11 +99,9 @@ fn run_in<G: Game>(
     game: &mut G,
     config: RunConfig,
 ) -> Result<(), RunError> {
-    let capabilities = Capabilities {
-        color_depth: ColorDepth::TrueColor,
-        key_release_events: true,
-        ..Capabilities::default()
-    };
+    let capabilities = Capabilities::default()
+        .with_color_depth(ColorDepth::TrueColor)
+        .with_key_release_events(true);
     let mut terminal = Terminal::new(backend, capabilities)?;
     terminal.enter_mode(config.terminal)?;
     vnce_runtime::run_with(game, config, terminal, driver)

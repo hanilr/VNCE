@@ -472,16 +472,14 @@ impl Sounds {
         let audio = Audio::new().ok();
         let rate = audio.as_ref().map_or(44_100, Audio::sample_rate);
         let effect = |preset, seed| Synth::preset(preset, seed).render(rate);
-        let drone = Synth {
-            wave: Wave::Triangle,
-            attack: 0.08,
-            decay: 0.2,
-            sustain: 0.6,
-            release: 0.3,
-            volume: 0.45,
-            low_pass: 1500.0,
-            ..Synth::default()
-        };
+        let drone = Synth::default()
+            .with_wave(Wave::Triangle)
+            .with_attack(0.08)
+            .with_decay(0.2)
+            .with_sustain(0.6)
+            .with_release(0.3)
+            .with_volume(0.45)
+            .with_low_pass(1500.0);
         // An original slow, low loop in A minor.
         let music = Melody::new(76.0, drone)
             .render("A2:2 C3:2 E3:2 D3:2 A2:2 F2:2 G2:2 E2:2", rate)
@@ -518,10 +516,7 @@ impl Sounds {
         if on && voice.is_none() {
             *voice = Some(audio.play_with(
                 &self.music,
-                PlayOptions {
-                    fade_in: Duration::from_millis(800),
-                    ..PlayOptions::music()
-                },
+                PlayOptions::music().with_fade_in(Duration::from_millis(800)),
             ));
         } else if !on {
             if let Some(voice) = voice.take() {
@@ -1458,10 +1453,7 @@ impl Scene<Shared> for Play {
             let visible = self.hurt.is_finished() || ((self.time * 12.0) as u32).is_multiple_of(2);
             if visible {
                 let (sx, sy) = screen(px - 1.0, py - 1.0);
-                let options = BlitOptions {
-                    flip_x: self.facing_left,
-                    ..BlitOptions::default()
-                };
+                let options = BlitOptions::default().with_flip_x(self.facing_left);
                 canvas.blit(&self.player_art, sx, sy, options);
             }
             let light = screen(px + 3.0, py + 3.0);

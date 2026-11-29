@@ -144,12 +144,7 @@ fn measure(
     let mut out = Vec::new();
     match protocol {
         GraphicsProtocol::Kitty => {
-            let placement = kitty::Placement {
-                id: 1,
-                columns: area.width,
-                rows: area.height,
-                z_index: 0,
-            };
+            let placement = kitty::Placement::new(1, area.width, area.height);
             kitty::transmit_and_place_with(image, placement, kitty::Options::default(), &mut out);
         }
         GraphicsProtocol::Sixel => {
@@ -157,11 +152,9 @@ fn measure(
                 u32::from(area.width) * u32::from(cell.0),
                 u32::from(area.height) * u32::from(cell.1),
             );
-            let options = sixel::SixelOptions {
-                max_colors: colors,
-                dither: false,
-                ..sixel::SixelOptions::default()
-            };
+            let options = sixel::SixelOptions::default()
+                .with_max_colors(colors)
+                .with_dither(false);
             sixel::encode(&scaled, options, &mut out);
         }
         GraphicsProtocol::Iterm2 => {

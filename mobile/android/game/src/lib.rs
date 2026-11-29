@@ -121,9 +121,6 @@ impl Game for Demo {
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 fn android_main(app: vnce::android::AndroidApp) {
-    let config = vnce::vnce_runtime::RunConfig {
-        update_rate: 15,
-        ..vnce::vnce_runtime::RunConfig::default()
-    };
+    let config = vnce::vnce_runtime::RunConfig::default().with_update_rate(15);
     let _ = vnce::android::run(app, &mut Demo::new(), config);
 }

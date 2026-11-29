@@ -12,6 +12,7 @@ use crate::color::Rgba;
 
 /// Options for [`encode`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct SixelOptions {
     /// Palette size, 1 to 256 (terminals report their limit; 256 is the common maximum).
     pub max_colors: u16,
@@ -24,6 +25,30 @@ pub struct SixelOptions {
     /// terminals that apply the ratio, such as Windows Terminal; others draw half-height
     /// images.
     pub pixel_aspect: u8,
+}
+
+/// Builder methods: `SixelOptions::default().with_...(...)`.
+impl SixelOptions {
+    /// Sets [`max_colors`](Self::max_colors).
+    #[must_use]
+    pub fn with_max_colors(mut self, max_colors: u16) -> Self {
+        self.max_colors = max_colors;
+        self
+    }
+
+    /// Sets [`dither`](Self::dither).
+    #[must_use]
+    pub fn with_dither(mut self, dither: bool) -> Self {
+        self.dither = dither;
+        self
+    }
+
+    /// Sets [`pixel_aspect`](Self::pixel_aspect).
+    #[must_use]
+    pub fn with_pixel_aspect(mut self, pixel_aspect: u8) -> Self {
+        self.pixel_aspect = pixel_aspect;
+        self
+    }
 }
 
 impl Default for SixelOptions {

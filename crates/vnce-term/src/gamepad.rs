@@ -273,6 +273,7 @@ impl Hash for GamepadEventKind {
 
 /// A gamepad event: which pad and what happened.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct GamepadEvent {
     /// The pad.
     pub id: GamepadId,

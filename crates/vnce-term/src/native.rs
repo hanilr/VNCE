@@ -59,6 +59,7 @@ pub enum WindowRequest {
     clippy::struct_excessive_bools,
     reason = "independent switches of a settings screen"
 )]
+#[non_exhaustive]
 pub struct WindowState {
     /// Borderless fullscreen (F11 and Alt+Enter switch it too).
     pub fullscreen: bool,
@@ -68,6 +69,37 @@ pub struct WindowState {
     pub vsync: bool,
     /// Pictures are scaled smoothly (else with sharp pixels).
     pub smooth_scaling: bool,
+}
+
+/// Builder methods: `WindowState::default().with_...(...)`.
+impl WindowState {
+    /// Sets [`fullscreen`](Self::fullscreen).
+    #[must_use]
+    pub fn with_fullscreen(mut self, fullscreen: bool) -> Self {
+        self.fullscreen = fullscreen;
+        self
+    }
+
+    /// Sets [`cursor_visible`](Self::cursor_visible).
+    #[must_use]
+    pub fn with_cursor_visible(mut self, cursor_visible: bool) -> Self {
+        self.cursor_visible = cursor_visible;
+        self
+    }
+
+    /// Sets [`vsync`](Self::vsync).
+    #[must_use]
+    pub fn with_vsync(mut self, vsync: bool) -> Self {
+        self.vsync = vsync;
+        self
+    }
+
+    /// Sets [`smooth_scaling`](Self::smooth_scaling).
+    #[must_use]
+    pub fn with_smooth_scaling(mut self, smooth_scaling: bool) -> Self {
+        self.smooth_scaling = smooth_scaling;
+        self
+    }
 }
 
 impl WindowState {
@@ -264,6 +296,7 @@ pub enum ImageView<'a> {
 
 /// A finished frame for [`Backend::present`](crate::Backend::present).
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct FrameView<'a> {
     /// Every cell of the frame.
     pub buffer: &'a Buffer,
@@ -273,6 +306,25 @@ pub struct FrameView<'a> {
     pub full_redraw: bool,
     /// Size of one cell in pixels, as the frame was laid out.
     pub cell_pixels: (u16, u16),
+}
+
+impl<'a> FrameView<'a> {
+    /// A frame of `buffer` with `images` over it, laid out with cells of `cell_pixels`
+    /// (for backends' tests; backends receive frames from the terminal).
+    #[must_use]
+    pub fn new(
+        buffer: &'a Buffer,
+        images: Vec<ImageView<'a>>,
+        full_redraw: bool,
+        cell_pixels: (u16, u16),
+    ) -> Self {
+        Self {
+            buffer,
+            images,
+            full_redraw,
+            cell_pixels,
+        }
+    }
 }
 
 #[cfg(test)]

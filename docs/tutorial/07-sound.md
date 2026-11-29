@@ -25,11 +25,15 @@ let jump = Synth::preset(Preset::Jump, 7).render(rate);
 assert!(coin.duration().as_secs_f32() < 1.0 && jump.frames() > 0);
 
 // Your own effect: a falling square wave.
-let drop = Synth { frequency: 600.0, slide: -2.0, hold: 0.15, ..Synth::default() }.render(rate);
+let drop = Synth::default()
+    .with_frequency(600.0)
+    .with_slide(-2.0)
+    .with_hold(0.15)
+    .render(rate);
 assert!(drop.frames() > 0);
 
 // A short loop for background music.
-let voice = Synth { wave: Wave::Triangle, volume: 0.3, ..Synth::default() };
+let voice = Synth::default().with_wave(Wave::Triangle).with_volume(0.3);
 let music = Melody::new(140.0, voice).render("C4 E4 G4 E4 A3 C4 E4:2 -", rate).unwrap();
 assert!(music.duration().as_secs_f32() > 3.0);
 ```
@@ -55,7 +59,7 @@ use vnce::vnce_audio::{Audio, Group, Melody, PlayOptions, Preset, Synth, Wave};
 let audio = Audio::new().ok(); // `None` without a sound device
 let rate = audio.as_ref().map_or(44_100, Audio::sample_rate);
 let coin = Synth::preset(Preset::Coin, 0).render(rate);
-let voice = Synth { wave: Wave::Triangle, volume: 0.3, ..Synth::default() };
+let voice = Synth::default().with_wave(Wave::Triangle).with_volume(0.3);
 let music = Melody::new(140.0, voice).render("C4 E4 G4 E4", rate).unwrap();
 
 if let Some(audio) = &audio {

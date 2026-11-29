@@ -161,11 +161,11 @@ let mut code = TextInputState::new()
     .filter(|c| c.is_ascii_alphabetic().then(|| c.to_ascii_uppercase()));
 
 // In `event`:
-let event = Event::Key(KeyEvent {
-    code: KeyCode::Char('q'),
-    modifiers: KeyModifiers::NONE,
-    kind: KeyEventKind::Press,
-});
+let event = Event::Key(KeyEvent::new(
+    KeyCode::Char('q'),
+    KeyModifiers::NONE,
+    KeyEventKind::Press,
+));
 if !code.handle_event(&event) {
     // Not an editing key: Enter, Esc, ... are the game's.
 }

@@ -350,10 +350,7 @@ pub fn draw_tile(
                     canvas,
                     sprite,
                     (at.0, at.1 + 1.0),
-                    BlitOptions {
-                        flip_x: flip,
-                        ..BlitOptions::default()
-                    },
+                    BlitOptions::default().with_flip_x(flip),
                 );
             }
         }

@@ -162,11 +162,9 @@ impl Scene<Shared> for Prism {
         let [grid, bottom] =
             Layout::vertical([Constraint::Percentage(64), Constraint::Fill(1)]).areas(main);
         let rows = Layout::vertical([Constraint::Ratio(1, 2), Constraint::Ratio(1, 2)]).split(grid);
-        let options = RenderOptions {
-            quality: self.quality,
-            dither: self.dither,
-            ..RenderOptions::default()
-        };
+        let options = RenderOptions::default()
+            .with_quality(self.quality)
+            .with_dither(self.dither);
         for (index, &mode) in PixelMode::ALL.iter().enumerate() {
             let row = rows[index / 3];
             let columns = Layout::horizontal([Constraint::Ratio(1, 3); 3]).split(row);

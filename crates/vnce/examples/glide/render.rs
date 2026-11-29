@@ -714,10 +714,9 @@ mod gpu {
         fn mesh_renderer(gpu: &Gpu, msaa: u32) -> MeshRenderer {
             MeshRenderer::new(
                 gpu,
-                MeshRendererOptions {
-                    msaa,
-                    cull_back_faces: false,
-                },
+                MeshRendererOptions::default()
+                    .with_msaa(msaa)
+                    .with_cull_back_faces(false),
             )
         }
 
@@ -797,19 +796,19 @@ mod gpu {
             let light = &view.light;
             self.renderer.set_scene(
                 &self.gpu,
-                MeshScene {
-                    light: Some(Light {
-                        direction: light.sun,
-                        sun_color: light.sun_color,
-                        ambient: light.ambient,
-                    }),
-                    fog: Some(Fog {
-                        color: light.haze_rgba().with_alpha(0),
-                        start: reach * 0.4,
-                        end: reach * 0.96,
-                    }),
-                    camera: camera.eye,
-                },
+                MeshScene::default()
+                    .with_light(Some(
+                        Light::default()
+                            .with_direction(light.sun)
+                            .with_sun_color(light.sun_color)
+                            .with_ambient(light.ambient),
+                    ))
+                    .with_fog(Some(Fog::new(
+                        light.haze_rgba().with_alpha(0),
+                        reach * 0.4,
+                        reach * 0.96,
+                    )))
+                    .with_camera(camera.eye),
             );
             let view_projection = camera.view_projection();
             let mut draws = Vec::new();

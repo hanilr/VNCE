@@ -97,29 +97,25 @@ mod real {
             let audio = if device { Audio::new().ok() } else { None };
             let rate = audio.as_ref().map_or(44_100, Audio::sample_rate);
             let effect = |preset, seed| Synth::preset(preset, seed).render(rate);
-            let chime = Synth {
-                wave: Wave::Triangle,
-                frequency: 1318.5,
-                jump_time: 0.07,
-                jump_ratio: 1.5,
-                attack: 0.003,
-                decay: 0.5,
-                sustain: 0.0,
-                release: 0.3,
-                vibrato_depth: 0.003,
-                vibrato_speed: 6.0,
-                volume: 0.55,
-                ..Synth::default()
-            };
-            let thunder = Synth {
-                frequency: 70.0,
-                slide: -0.2,
-                low_pass: 400.0,
-                decay: 1.8,
-                release: 1.0,
-                volume: 0.7,
-                ..Synth::preset(Preset::Explosion, 4)
-            };
+            let chime = Synth::default()
+                .with_wave(Wave::Triangle)
+                .with_frequency(1318.5)
+                .with_jump_time(0.07)
+                .with_jump_ratio(1.5)
+                .with_attack(0.003)
+                .with_decay(0.5)
+                .with_sustain(0.0)
+                .with_release(0.3)
+                .with_vibrato_depth(0.003)
+                .with_vibrato_speed(6.0)
+                .with_volume(0.55);
+            let thunder = Synth::preset(Preset::Explosion, 4)
+                .with_frequency(70.0)
+                .with_slide(-0.2)
+                .with_low_pass(400.0)
+                .with_decay(1.8)
+                .with_release(1.0)
+                .with_volume(0.7);
             let effects = vec![
                 (Sfx::Crystal, chime.render(rate)),
                 (Sfx::Beacon, effect(Preset::PowerUp, 3)),
@@ -131,18 +127,16 @@ mod real {
             ];
             // Footsteps: short noise bursts, darker or brighter by ground.
             let step = |frequency: f32, low_pass: f32, decay: f32, volume: f32| {
-                Synth {
-                    wave: Wave::Noise,
-                    frequency,
-                    attack: 0.002,
-                    decay,
-                    sustain: 0.0,
-                    release: 0.02,
-                    low_pass,
-                    volume,
-                    ..Synth::default()
-                }
-                .render(rate)
+                Synth::default()
+                    .with_wave(Wave::Noise)
+                    .with_frequency(frequency)
+                    .with_attack(0.002)
+                    .with_decay(decay)
+                    .with_sustain(0.0)
+                    .with_release(0.02)
+                    .with_low_pass(low_pass)
+                    .with_volume(volume)
+                    .render(rate)
             };
             let steps = [
                 step(900.0, 2500.0, 0.06, 0.18),
@@ -158,36 +152,30 @@ mod real {
                     .render(notes, rate)
                     .unwrap_or_else(|_| silent())
             };
-            let pluck = Synth {
-                wave: Wave::Triangle,
-                attack: 0.005,
-                decay: 0.25,
-                sustain: 0.2,
-                release: 0.25,
-                volume: 0.28,
-                ..Synth::default()
-            };
-            let bass = Synth {
-                wave: Wave::Sine,
-                attack: 0.02,
-                decay: 0.4,
-                sustain: 0.5,
-                release: 0.3,
-                volume: 0.32,
-                ..Synth::default()
-            };
-            let pad = Synth {
-                wave: Wave::Saw,
-                attack: 0.6,
-                decay: 0.5,
-                sustain: 0.6,
-                release: 0.8,
-                low_pass: 700.0,
-                vibrato_depth: 0.004,
-                vibrato_speed: 3.0,
-                volume: 0.12,
-                ..Synth::default()
-            };
+            let pluck = Synth::default()
+                .with_wave(Wave::Triangle)
+                .with_attack(0.005)
+                .with_decay(0.25)
+                .with_sustain(0.2)
+                .with_release(0.25)
+                .with_volume(0.28);
+            let bass = Synth::default()
+                .with_wave(Wave::Sine)
+                .with_attack(0.02)
+                .with_decay(0.4)
+                .with_sustain(0.5)
+                .with_release(0.3)
+                .with_volume(0.32);
+            let pad = Synth::default()
+                .with_wave(Wave::Saw)
+                .with_attack(0.6)
+                .with_decay(0.5)
+                .with_sustain(0.6)
+                .with_release(0.8)
+                .with_low_pass(700.0)
+                .with_vibrato_depth(0.004)
+                .with_vibrato_speed(3.0)
+                .with_volume(0.12);
             // Original tunes: a light island melody, and a slow, darker one for the night.
             let day = vec![
                 tune(bass, 96.0, "C3:4 A2:4 F2:4 G2:4"),
@@ -244,13 +232,7 @@ mod real {
                 Sfx::Pinch | Sfx::Drain => self.vary(0.08),
                 _ => 1.0,
             };
-            audio.play_with(
-                sound,
-                PlayOptions {
-                    speed,
-                    ..PlayOptions::default()
-                },
-            );
+            audio.play_with(sound, PlayOptions::default().with_speed(speed));
         }
 
         /// A footstep on `ground` (stairs when `stair`), at stereo position `pan`.
@@ -269,11 +251,9 @@ mod real {
             };
             audio.play_with(
                 &self.steps[index],
-                PlayOptions {
-                    speed: self.vary(0.1),
-                    pan,
-                    ..PlayOptions::default()
-                },
+                PlayOptions::default()
+                    .with_speed(self.vary(0.1))
+                    .with_pan(pan),
             );
         }
 
@@ -287,12 +267,10 @@ mod real {
                 let looped = |sound: &Sound, volume: f32| {
                     audio.play_with(
                         sound,
-                        PlayOptions {
-                            looping: true,
-                            volume,
-                            fade_in: Duration::from_millis(1500),
-                            ..PlayOptions::default()
-                        },
+                        PlayOptions::default()
+                            .with_looping(true)
+                            .with_volume(volume)
+                            .with_fade_in(Duration::from_millis(1500)),
                     )
                 };
                 *ambience = Some((looped(&self.waves, 0.5), looped(&self.rain, 0.0)));
@@ -331,10 +309,7 @@ mod real {
             for sound in tracks {
                 playing.push(audio.play_with(
                     sound,
-                    PlayOptions {
-                        fade_in: Duration::from_millis(2000),
-                        ..PlayOptions::music()
-                    },
+                    PlayOptions::music().with_fade_in(Duration::from_millis(2000)),
                 ));
             }
         }

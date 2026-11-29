@@ -120,6 +120,7 @@ pub enum WindowSize {
 
 /// How the window looks and opens.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct WindowOptions {
     /// The title bar.
     pub title: String,
@@ -140,6 +141,58 @@ pub struct WindowOptions {
     /// `VNCE_WINDOW_SCREENSHOT=file.png` sets it from outside (with
     /// `VNCE_WINDOW_SCREENSHOT_FRAME`, default 30).
     pub screenshot: Option<(PathBuf, u64)>,
+}
+
+/// Builder methods: `WindowOptions::default().with_...(...)`.
+impl WindowOptions {
+    /// Sets [`title`](Self::title).
+    #[must_use]
+    pub fn with_title(mut self, title: String) -> Self {
+        self.title = title;
+        self
+    }
+
+    /// Sets [`size`](Self::size).
+    #[must_use]
+    pub fn with_size(mut self, size: WindowSize) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// Sets [`font_size`](Self::font_size).
+    #[must_use]
+    pub fn with_font_size(mut self, font_size: f32) -> Self {
+        self.font_size = font_size;
+        self
+    }
+
+    /// Sets [`fullscreen`](Self::fullscreen).
+    #[must_use]
+    pub fn with_fullscreen(mut self, fullscreen: bool) -> Self {
+        self.fullscreen = fullscreen;
+        self
+    }
+
+    /// Sets [`icon`](Self::icon).
+    #[must_use]
+    pub fn with_icon(mut self, icon: Option<Canvas>) -> Self {
+        self.icon = icon;
+        self
+    }
+
+    /// Sets [`vsync`](Self::vsync).
+    #[must_use]
+    pub fn with_vsync(mut self, vsync: bool) -> Self {
+        self.vsync = vsync;
+        self
+    }
+
+    /// Sets [`screenshot`](Self::screenshot).
+    #[must_use]
+    pub fn with_screenshot(mut self, screenshot: Option<(PathBuf, u64)>) -> Self {
+        self.screenshot = screenshot;
+        self
+    }
 }
 
 impl Default for WindowOptions {
@@ -342,12 +395,11 @@ impl State {
     }
 
     fn window_state(&self) -> WindowState {
-        WindowState {
-            fullscreen: self.window.fullscreen().is_some(),
-            cursor_visible: self.cursor_visible,
-            vsync: self.vsync,
-            smooth_scaling: self.smooth_scaling,
-        }
+        WindowState::default()
+            .with_fullscreen(self.window.fullscreen().is_some())
+            .with_cursor_visible(self.cursor_visible)
+            .with_vsync(self.vsync)
+            .with_smooth_scaling(self.smooth_scaling)
     }
 
     fn toggle_fullscreen(&self) {
@@ -529,11 +581,8 @@ impl State {
                     (true, false) => KeyEventKind::Press,
                 };
                 for code in codes {
-                    self.events.push_back(Event::Key(KeyEvent {
-                        code,
-                        modifiers,
-                        kind,
-                    }));
+                    self.events
+                        .push_back(Event::Key(KeyEvent::new(code, modifiers, kind)));
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
@@ -797,14 +846,12 @@ impl Backend for WindowBackend {
     fn terminal_info(&self) -> TerminalInfo {
         let state = self.state.borrow();
         let (width, height) = state.layout.cell;
-        TerminalInfo {
-            responded: true,
-            name: Some("vnce-window".to_owned()),
-            native_window: true,
-            cell_pixels: Some((width as u16, height as u16)),
-            window_pixels: Some(state.layout.target),
-            ..TerminalInfo::default()
-        }
+        TerminalInfo::default()
+            .with_responded(true)
+            .with_name(Some("vnce-window".to_owned()))
+            .with_native_window(true)
+            .with_cell_pixels(Some((width as u16, height as u16)))
+            .with_window_pixels(Some(state.layout.target))
     }
 
     fn present(&mut self, frame: &FrameView<'_>) -> Option<io::Result<()>> {

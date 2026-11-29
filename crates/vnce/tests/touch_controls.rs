@@ -80,11 +80,11 @@ fn fingers_on_the_controls_press_the_bound_actions() {
     );
     driver.push_event(
         Duration::from_millis(800),
-        Event::Key(KeyEvent {
-            code: KeyCode::Char('c'),
-            modifiers: KeyModifiers::CONTROL,
-            kind: KeyEventKind::Press,
-        }),
+        Event::Key(KeyEvent::new(
+            KeyCode::Char('c'),
+            KeyModifiers::CONTROL,
+            KeyEventKind::Press,
+        )),
     );
     let terminal =
         Terminal::new(TestBackend::new(60, 20), Capabilities::default()).expect("terminal");

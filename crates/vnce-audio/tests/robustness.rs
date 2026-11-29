@@ -103,18 +103,17 @@ fn the_mixer_always_outputs_finite_samples_in_range() {
     for _ in 0..2_000 {
         match rng.below(8) {
             0 | 1 => {
-                let options = PlayOptions {
-                    volume: rng.wild(),
-                    pan: rng.wild(),
-                    speed: rng.wild(),
-                    looping: rng.below(3) == 0,
-                    group: if rng.below(2) == 0 {
+                let options = PlayOptions::default()
+                    .with_volume(rng.wild())
+                    .with_pan(rng.wild())
+                    .with_speed(rng.wild())
+                    .with_looping(rng.below(3) == 0)
+                    .with_group(if rng.below(2) == 0 {
                         Group::Music
                     } else {
                         Group::Effects
-                    },
-                    fade_in: Duration::from_millis(rng.below(50)),
-                };
+                    })
+                    .with_fade_in(Duration::from_millis(rng.below(50)));
                 let sound = &sounds[rng.below(4) as usize];
                 ids.push(mixer.play(sound, options));
             }

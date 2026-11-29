@@ -422,22 +422,19 @@ fn shade(uv: vec2<f32>, time: f32, resolution: vec2<f32>) -> vec4<f32> {
             let target = || RenderTarget::new(&gpu, 1, 1).with_readback(Readback::Pipelined);
             let mut renderer = MeshRenderer::new(
                 &gpu,
-                MeshRendererOptions {
-                    msaa: 4,
-                    cull_back_faces: false,
-                },
+                MeshRendererOptions::default()
+                    .with_msaa(4)
+                    .with_cull_back_faces(false),
             );
             // A warm key light from above the camera and a violet glow from the nebula.
             renderer.set_scene(
                 &gpu,
-                MeshScene {
-                    light: Some(Light {
-                        direction: [0.5, 1.0, 0.8],
-                        sun_color: [0.95, 0.85, 0.7],
-                        ambient: [0.35, 0.25, 0.45],
-                    }),
-                    ..MeshScene::default()
-                },
+                MeshScene::default().with_light(Some(
+                    Light::default()
+                        .with_direction([0.5, 1.0, 0.8])
+                        .with_sun_color([0.95, 0.85, 0.7])
+                        .with_ambient([0.35, 0.25, 0.45]),
+                )),
             );
             Ok(Self {
                 name: gpu.info().to_string(),

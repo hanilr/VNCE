@@ -56,48 +56,42 @@ mod real {
                 (Sfx::Wrong, effect(Preset::Laser, 9)),
             ];
             // A soft bell for the pads: C major pentatonic over two octaves.
-            let bell = Synth {
-                wave: Wave::Triangle,
-                attack: 0.005,
-                decay: 0.35,
-                sustain: 0.0,
-                release: 0.2,
-                vibrato_depth: 0.004,
-                vibrato_speed: 5.0,
-                volume: 0.6,
-                ..Synth::default()
-            };
+            let bell = Synth::default()
+                .with_wave(Wave::Triangle)
+                .with_attack(0.005)
+                .with_decay(0.35)
+                .with_sustain(0.0)
+                .with_release(0.2)
+                .with_vibrato_depth(0.004)
+                .with_vibrato_speed(5.0)
+                .with_volume(0.6);
             let pads = ["C4", "D4", "E4", "G4", "A4", "C5", "D5", "E5"]
                 .iter()
                 .map(|name| {
                     let frequency = vnce::vnce_audio::note(name).unwrap_or(440.0);
-                    Synth { frequency, ..bell }.render(rate)
+                    bell.with_frequency(frequency).render(rate)
                 })
                 .collect();
             // An original slow loop: a low pulse and a lead, 16 beats each.
-            let bass = Synth {
-                wave: Wave::Triangle,
-                attack: 0.02,
-                decay: 0.3,
-                sustain: 0.5,
-                release: 0.2,
-                volume: 0.35,
-                low_pass: 900.0,
-                ..Synth::default()
-            };
-            let lead = Synth {
-                wave: Wave::Square,
-                duty: 0.25,
-                attack: 0.03,
-                decay: 0.2,
-                sustain: 0.4,
-                release: 0.3,
-                volume: 0.16,
-                low_pass: 2200.0,
-                vibrato_depth: 0.006,
-                vibrato_speed: 4.5,
-                ..Synth::default()
-            };
+            let bass = Synth::default()
+                .with_wave(Wave::Triangle)
+                .with_attack(0.02)
+                .with_decay(0.3)
+                .with_sustain(0.5)
+                .with_release(0.2)
+                .with_volume(0.35)
+                .with_low_pass(900.0);
+            let lead = Synth::default()
+                .with_wave(Wave::Square)
+                .with_duty(0.25)
+                .with_attack(0.03)
+                .with_decay(0.2)
+                .with_sustain(0.4)
+                .with_release(0.3)
+                .with_volume(0.16)
+                .with_low_pass(2200.0)
+                .with_vibrato_depth(0.006)
+                .with_vibrato_speed(4.5);
             let silent = || Sound::mono(rate, Vec::new());
             let music = vec![
                 Melody::new(88.0, bass)
@@ -141,26 +135,14 @@ mod real {
                 Sfx::Hit | Sfx::Door => 0.92 + (step % 5) as f32 * 0.04,
                 _ => 1.0,
             };
-            audio.play_with(
-                sound,
-                PlayOptions {
-                    speed,
-                    ..PlayOptions::default()
-                },
-            );
+            audio.play_with(sound, PlayOptions::default().with_speed(speed));
         }
 
         /// Plays pad `index`, panned from left to right across the room.
         pub fn pad(&self, index: usize) {
             if let (Some(audio), Some(sound)) = (&self.audio, self.pads.get(index)) {
                 let pan = index as f32 / (PADS - 1) as f32 * 1.6 - 0.8;
-                audio.play_with(
-                    sound,
-                    PlayOptions {
-                        pan,
-                        ..PlayOptions::default()
-                    },
-                );
+                audio.play_with(sound, PlayOptions::default().with_pan(pan));
             }
         }
 
@@ -178,10 +160,7 @@ mod real {
                 for sound in &self.music {
                     playing.push(audio.play_with(
                         sound,
-                        PlayOptions {
-                            fade_in: Duration::from_millis(1200),
-                            ..PlayOptions::music()
-                        },
+                        PlayOptions::music().with_fade_in(Duration::from_millis(1200)),
                     ));
                 }
             } else if !on {

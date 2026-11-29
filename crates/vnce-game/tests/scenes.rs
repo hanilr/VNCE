@@ -116,11 +116,11 @@ fn push_pop_switch_and_quit() {
     for (at, c) in [(100, 'p'), (300, 'p'), (500, 's'), (700, 'q')] {
         driver.push_event(
             Duration::from_millis(at),
-            Event::Key(KeyEvent {
-                code: KeyCode::Char(c),
-                modifiers: KeyModifiers::NONE,
-                kind: KeyEventKind::Press,
-            }),
+            Event::Key(KeyEvent::new(
+                KeyCode::Char(c),
+                KeyModifiers::NONE,
+                KeyEventKind::Press,
+            )),
         );
     }
     let terminal =

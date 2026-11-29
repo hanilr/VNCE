@@ -19,6 +19,7 @@ use crate::query::TerminalInfo;
     clippy::struct_excessive_bools,
     reason = "each flag is an independent terminal mode"
 )]
+#[non_exhaustive]
 pub struct TerminalOptions {
     /// Draw on the alternate screen, so the previous terminal contents come back on exit.
     pub alternate_screen: bool,
@@ -42,6 +43,58 @@ pub struct TerminalOptions {
     /// version, graphics protocols, cell size in pixels, keyboard protocol. Takes at most
     /// 300 milliseconds, usually a few.
     pub query_terminal: bool,
+}
+
+/// Builder methods: `TerminalOptions::default().with_...(...)`.
+impl TerminalOptions {
+    /// Sets [`alternate_screen`](Self::alternate_screen).
+    #[must_use]
+    pub fn with_alternate_screen(mut self, alternate_screen: bool) -> Self {
+        self.alternate_screen = alternate_screen;
+        self
+    }
+
+    /// Sets [`hide_cursor`](Self::hide_cursor).
+    #[must_use]
+    pub fn with_hide_cursor(mut self, hide_cursor: bool) -> Self {
+        self.hide_cursor = hide_cursor;
+        self
+    }
+
+    /// Sets [`mouse_capture`](Self::mouse_capture).
+    #[must_use]
+    pub fn with_mouse_capture(mut self, mouse_capture: bool) -> Self {
+        self.mouse_capture = mouse_capture;
+        self
+    }
+
+    /// Sets [`bracketed_paste`](Self::bracketed_paste).
+    #[must_use]
+    pub fn with_bracketed_paste(mut self, bracketed_paste: bool) -> Self {
+        self.bracketed_paste = bracketed_paste;
+        self
+    }
+
+    /// Sets [`focus_events`](Self::focus_events).
+    #[must_use]
+    pub fn with_focus_events(mut self, focus_events: bool) -> Self {
+        self.focus_events = focus_events;
+        self
+    }
+
+    /// Sets [`keyboard_enhancement`](Self::keyboard_enhancement).
+    #[must_use]
+    pub fn with_keyboard_enhancement(mut self, keyboard_enhancement: bool) -> Self {
+        self.keyboard_enhancement = keyboard_enhancement;
+        self
+    }
+
+    /// Sets [`query_terminal`](Self::query_terminal).
+    #[must_use]
+    pub fn with_query_terminal(mut self, query_terminal: bool) -> Self {
+        self.query_terminal = query_terminal;
+        self
+    }
 }
 
 impl Default for TerminalOptions {
@@ -764,11 +817,10 @@ impl<B: Backend> Terminal<B> {
         let cell_pixels = self.cell_pixels();
         // Tall Sixel pixels need an even cell height, so patches start on a whole row.
         let tall_pixels = self.sixel_tall_pixels && cell_pixels.1.is_multiple_of(2);
-        let sixel_options = protocol::sixel::SixelOptions {
-            max_colors: self.info.sixel_colors.unwrap_or(256).clamp(2, 256),
-            dither: false,
-            pixel_aspect: if tall_pixels { 2 } else { 1 },
-        };
+        let sixel_options = protocol::sixel::SixelOptions::default()
+            .with_max_colors(self.info.sixel_colors.unwrap_or(256).clamp(2, 256))
+            .with_dither(false)
+            .with_pixel_aspect(if tall_pixels { 2 } else { 1 });
         let (first, second) = self.buffers.split_at_mut(1);
         let (current, previous) = if self.current == 0 {
             (&mut first[0], &mut second[0])
@@ -1461,12 +1513,7 @@ fn send_kitty(canvas: &Canvas, id: u32, area: Rect, placeholders: bool, out: &mu
     if placeholders {
         protocol::kitty::transmit_virtual(canvas, id, area.width, area.height, options, out);
     } else {
-        let placement = protocol::kitty::Placement {
-            id,
-            columns: area.width,
-            rows: area.height,
-            z_index: 0,
-        };
+        let placement = protocol::kitty::Placement::new(id, area.width, area.height);
         protocol::kitty::transmit_and_place_with(canvas, placement, options, out);
     }
 }
@@ -2138,11 +2185,10 @@ mod tests {
             assert!(terminal.images.placed[0].shown.is_none());
             // Sent exactly as the encoder writes the canvas itself.
             let mut expected = Vec::new();
-            let options = protocol::sixel::SixelOptions {
-                max_colors: 256,
-                dither: false,
-                pixel_aspect: 1,
-            };
+            let options = protocol::sixel::SixelOptions::default()
+                .with_max_colors(256)
+                .with_dither(false)
+                .with_pixel_aspect(1);
             protocol::sixel::Encoder::new().encode(&picture, options, &mut expected);
             assert_eq!(
                 sequences(&mut terminal),

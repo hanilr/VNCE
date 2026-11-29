@@ -221,12 +221,30 @@ impl Mesh {
 
 /// Options for [`MeshRenderer::new`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MeshRendererOptions {
     /// Multisample anti-aliasing: samples per pixel (1 = off). Lowered automatically to
     /// what the GPU supports.
     pub msaa: u32,
     /// Skip triangles seen from the back (counter-clockwise triangles are the front).
     pub cull_back_faces: bool,
+}
+
+/// Builder methods: `MeshRendererOptions::default().with_...(...)`.
+impl MeshRendererOptions {
+    /// Sets [`msaa`](Self::msaa).
+    #[must_use]
+    pub fn with_msaa(mut self, msaa: u32) -> Self {
+        self.msaa = msaa;
+        self
+    }
+
+    /// Sets [`cull_back_faces`](Self::cull_back_faces).
+    #[must_use]
+    pub fn with_cull_back_faces(mut self, cull_back_faces: bool) -> Self {
+        self.cull_back_faces = cull_back_faces;
+        self
+    }
 }
 
 impl Default for MeshRendererOptions {
@@ -240,6 +258,7 @@ impl Default for MeshRendererOptions {
 
 /// One mesh to draw with its transforms.
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct MeshDraw<'a> {
     /// The mesh.
     pub mesh: &'a Mesh,
@@ -266,6 +285,7 @@ impl<'a> MeshDraw<'a> {
 /// A sun (a directional light) and ambient light for vertices with a normal: their color
 /// is multiplied by `ambient + sun_color * max(0, normal · direction)`.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct Light {
     /// Direction from the scene towards the sun, in world space (any length).
     pub direction: Vec3,
@@ -273,6 +293,30 @@ pub struct Light {
     pub sun_color: [f32; 3],
     /// Linear RGB light that reaches every face, also those facing away from the sun.
     pub ambient: [f32; 3],
+}
+
+/// Builder methods: `Light::default().with_...(...)`.
+impl Light {
+    /// Sets [`direction`](Self::direction).
+    #[must_use]
+    pub fn with_direction(mut self, direction: Vec3) -> Self {
+        self.direction = direction;
+        self
+    }
+
+    /// Sets [`sun_color`](Self::sun_color).
+    #[must_use]
+    pub fn with_sun_color(mut self, sun_color: [f32; 3]) -> Self {
+        self.sun_color = sun_color;
+        self
+    }
+
+    /// Sets [`ambient`](Self::ambient).
+    #[must_use]
+    pub fn with_ambient(mut self, ambient: [f32; 3]) -> Self {
+        self.ambient = ambient;
+        self
+    }
 }
 
 impl Default for Light {
@@ -295,6 +339,7 @@ impl Default for Light {
 /// transparent background) shows through. Partly transparent pixels then hold
 /// premultiplied colors, as with any blended drawing on a transparent background.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct Fog {
     /// The color far away (usually the background or horizon color).
     pub color: Rgba,
@@ -304,9 +349,18 @@ pub struct Fog {
     pub end: f32,
 }
 
+impl Fog {
+    /// Fog of `color` from distance `start` to `end`.
+    #[must_use]
+    pub fn new(color: Rgba, start: f32, end: f32) -> Self {
+        Self { color, start, end }
+    }
+}
+
 /// Lighting and fog for a [`MeshRenderer`] (see [`MeshRenderer::set_scene`]). The default
 /// draws every color as it is.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[non_exhaustive]
 pub struct MeshScene {
     /// Sun and ambient light; `None` draws colors unlit.
     pub light: Option<Light>,
@@ -314,6 +368,30 @@ pub struct MeshScene {
     pub fog: Option<Fog>,
     /// Camera position in world space (the fog is measured from it).
     pub camera: Vec3,
+}
+
+/// Builder methods: `MeshScene::default().with_...(...)`.
+impl MeshScene {
+    /// Sets [`light`](Self::light).
+    #[must_use]
+    pub fn with_light(mut self, light: Option<Light>) -> Self {
+        self.light = light;
+        self
+    }
+
+    /// Sets [`fog`](Self::fog).
+    #[must_use]
+    pub fn with_fog(mut self, fog: Option<Fog>) -> Self {
+        self.fog = fog;
+        self
+    }
+
+    /// Sets [`camera`](Self::camera).
+    #[must_use]
+    pub fn with_camera(mut self, camera: Vec3) -> Self {
+        self.camera = camera;
+        self
+    }
 }
 
 impl MeshScene {

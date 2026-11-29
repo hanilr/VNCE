@@ -185,10 +185,7 @@ impl Game for Demo {
         );
 
         let buffer = frame.buffer_mut();
-        let options = RenderOptions {
-            dither: self.dither,
-            ..RenderOptions::default()
-        };
+        let options = RenderOptions::default().with_dither(self.dither);
         let start = Instant::now();
         self.canvas.render(buffer, area, self.mode, &options);
         self.convert_time = start.elapsed();
@@ -353,10 +350,7 @@ fn bench() {
             }
             let mut canvas = Canvas::for_area(area, mode);
             let mut buffer = Buffer::empty(size);
-            let options = RenderOptions {
-                quality,
-                ..RenderOptions::default()
-            };
+            let options = RenderOptions::default().with_quality(quality);
             let mut total = Duration::ZERO;
             for frame in 0..60 {
                 draw_scene(

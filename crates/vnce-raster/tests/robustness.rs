@@ -208,16 +208,15 @@ fn row_fast_paths_match_pixel_by_pixel_drawing() {
                 rng.below(30) as u32,
                 rng.below(30) as u32,
             );
-            let options = BlitOptions {
-                flip_x: rng.below(2) == 0,
-                flip_y: rng.below(2) == 0,
-                color_key: (rng.below(3) == 0).then(|| rng.color()),
-                opacity: match rng.below(3) {
+            let options = BlitOptions::default()
+                .with_flip_x(rng.below(2) == 0)
+                .with_flip_y(rng.below(2) == 0)
+                .with_color_key((rng.below(3) == 0).then(|| rng.color()))
+                .with_opacity(match rng.below(3) {
                     0 => 255,
                     1 => 0,
                     _ => rng.below(256) as u8,
-                },
-            };
+                });
             let (x, y) = (rng.coordinate(24), rng.coordinate(24));
             canvas.blit_region(&src, region, x, y, options);
             blit_reference(&mut expected, &src, region, x, y, options);
@@ -241,14 +240,11 @@ fn cell_modes_stay_inside_their_area() {
             rng.below(10) as u16,
         );
         let mode = PixelMode::ALL[rng.below(6) as usize];
-        let options = RenderOptions {
-            quality: if rng.below(2) == 0 {
-                Quality::Fast
-            } else {
-                Quality::Exact
-            },
-            ..RenderOptions::default()
-        };
+        let options = RenderOptions::default().with_quality(if rng.below(2) == 0 {
+            Quality::Fast
+        } else {
+            Quality::Exact
+        });
         canvas.render(&mut buffer, area, mode, &options);
         let target = area.intersection(Rect::from(size));
         for y in 0..size.height {
@@ -303,12 +299,12 @@ fn kitty_chunks_carry_the_exact_pixels() {
     for _ in 0..100 {
         let canvas = rng.canvas(60);
         let mut out = Vec::new();
-        let placement = kitty::Placement {
-            id: 1 + rng.below(1000) as u32,
-            columns: rng.below(80) as u16,
-            rows: rng.below(40) as u16,
-            z_index: rng.below(3) as i32 - 1,
-        };
+        let placement = kitty::Placement::new(
+            1 + rng.below(1000) as u32,
+            rng.below(80) as u16,
+            rng.below(40) as u16,
+        )
+        .with_z_index(rng.below(3) as i32 - 1);
         kitty::transmit_and_place(&canvas, placement, &mut out);
         let mut payload = Vec::new();
         let mut rest = out.as_slice();
@@ -340,11 +336,10 @@ fn sixel_output_is_well_formed() {
     let mut rng = Rng::new(31);
     for _ in 0..150 {
         let canvas = rng.canvas(40);
-        let options = sixel::SixelOptions {
-            max_colors: 1 + rng.below(256) as u16,
-            dither: rng.below(2) == 0,
-            pixel_aspect: 1 + (rng.below(2) as u8),
-        };
+        let options = sixel::SixelOptions::default()
+            .with_max_colors(1 + rng.below(256) as u16)
+            .with_dither(rng.below(2) == 0)
+            .with_pixel_aspect(1 + (rng.below(2) as u8));
         let mut out = Vec::new();
         sixel::encode(&canvas, options, &mut out);
         if canvas.width() == 0 || canvas.height() == 0 {

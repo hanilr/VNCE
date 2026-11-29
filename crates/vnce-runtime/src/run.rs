@@ -302,19 +302,12 @@ mod tests {
     }
 
     fn terminal(key_release_events: bool) -> Terminal<TestBackend> {
-        let capabilities = Capabilities {
-            key_release_events,
-            ..Capabilities::default()
-        };
+        let capabilities = Capabilities::default().with_key_release_events(key_release_events);
         Terminal::new(TestBackend::new(20, 5), capabilities).expect("test backend has a size")
     }
 
     fn key(code: KeyCode, kind: KeyEventKind, modifiers: KeyModifiers) -> Event {
-        Event::Key(KeyEvent {
-            code,
-            modifiers,
-            kind,
-        })
+        Event::Key(KeyEvent::new(code, modifiers, kind))
     }
 
     fn run_probe(probe: &mut Probe, config: RunConfig, driver: ScriptedDriver, releases: bool) {

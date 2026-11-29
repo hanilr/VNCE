@@ -118,21 +118,21 @@ mod tests {
         for c in "ağaç 日本 ё".chars().chain(['\u{301}']) {
             driver.push_event(
                 Duration::from_millis(at),
-                Event::Key(KeyEvent {
-                    code: KeyCode::Char(c),
-                    modifiers: KeyModifiers::NONE,
-                    kind: KeyEventKind::Press,
-                }),
+                Event::Key(KeyEvent::new(
+                    KeyCode::Char(c),
+                    KeyModifiers::NONE,
+                    KeyEventKind::Press,
+                )),
             );
             at += 20;
         }
         driver.push_event(
             Duration::from_millis(at + 100),
-            Event::Key(KeyEvent {
-                code: KeyCode::Esc,
-                modifiers: KeyModifiers::NONE,
-                kind: KeyEventKind::Press,
-            }),
+            Event::Key(KeyEvent::new(
+                KeyCode::Esc,
+                KeyModifiers::NONE,
+                KeyEventKind::Press,
+            )),
         );
         let terminal =
             Terminal::new(TestBackend::new(80, 24), Capabilities::default()).expect("terminal");

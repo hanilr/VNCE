@@ -165,18 +165,14 @@ impl Scene {
         if !lit {
             return MeshScene::default();
         }
-        MeshScene {
-            light: Some(Light {
-                direction: [(t * 0.3).cos(), 1.2, (t * 0.3).sin()],
-                ..Light::default()
-            }),
-            fog: Some(Fog {
-                color: BACKGROUND,
-                start: 6.0,
-                end: 14.0,
-            }),
-            camera: Self::eye(t),
-        }
+        MeshScene::default()
+            .with_light(Some(Light::default().with_direction([
+                (t * 0.3).cos(),
+                1.2,
+                (t * 0.3).sin(),
+            ])))
+            .with_fog(Some(Fog::new(BACKGROUND, 6.0, 14.0)))
+            .with_camera(Self::eye(t))
     }
 
     /// The draws for time `t` (seconds) and an image `aspect` ratio (width / height).
@@ -248,13 +244,8 @@ impl Game for Demo {
             }
             KeyCode::Char('m' | 'M') => {
                 let msaa = if self.renderer.samples() > 1 { 1 } else { 4 };
-                self.renderer = MeshRenderer::new(
-                    &self.gpu,
-                    MeshRendererOptions {
-                        msaa,
-                        ..MeshRendererOptions::default()
-                    },
-                );
+                self.renderer =
+                    MeshRenderer::new(&self.gpu, MeshRendererOptions::default().with_msaa(msaa));
             }
             KeyCode::Char('l' | 'L') => self.lit = !self.lit,
             KeyCode::Char('p' | 'P') => {
@@ -333,13 +324,8 @@ fn bench(gpu: &Gpu, scene: &Scene) {
         let mut canvas = Canvas::new(0, 0);
         let mut line = format!("  {width:>4}×{height:<4} px");
         for msaa in [1, 4] {
-            let mut renderer = MeshRenderer::new(
-                gpu,
-                MeshRendererOptions {
-                    msaa,
-                    ..MeshRendererOptions::default()
-                },
-            );
+            let mut renderer =
+                MeshRenderer::new(gpu, MeshRendererOptions::default().with_msaa(msaa));
             let mut target = RenderTarget::new(gpu, width, height);
             let aspect = target.aspect();
             renderer.set_scene(gpu, Scene::lighting(0.0, true));

@@ -236,10 +236,7 @@ impl Clouds {
                 sprite,
                 sx as i32 - size / 2,
                 sy as i32 - size / 2,
-                BlitOptions {
-                    opacity: (strength * 110.0) as u8,
-                    ..BlitOptions::default()
-                },
+                BlitOptions::default().with_opacity((strength * 110.0) as u8),
             );
         }
     }

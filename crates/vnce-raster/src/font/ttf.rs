@@ -66,6 +66,7 @@ impl fmt::Debug for TtfFace {
 /// A glyph's coverage at one size: `width` × `height` values (0 = empty, 255 = covered),
 /// row by row from the top, and where it sits, in pixels.
 #[derive(Debug, Clone, PartialEq, Default)]
+#[non_exhaustive]
 pub struct GlyphBitmap {
     /// Width of the picture.
     pub width: u32,
@@ -83,6 +84,7 @@ pub struct GlyphBitmap {
 
 /// The vertical metrics of a font at one size, in pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[non_exhaustive]
 pub struct LineMetrics {
     /// From the baseline up to the top of the line.
     pub ascent: f32,

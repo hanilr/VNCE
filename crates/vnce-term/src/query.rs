@@ -18,6 +18,7 @@ pub const QUERY_TIMEOUT: Duration = Duration::from_millis(300);
     clippy::struct_excessive_bools,
     reason = "each flag is an independent terminal feature"
 )]
+#[non_exhaustive]
 pub struct TerminalInfo {
     /// Whether the terminal answered at all (DA1 answer received).
     pub responded: bool,
@@ -49,6 +50,107 @@ pub struct TerminalInfo {
     /// [`Backend::present`]) and shows images in its real pixels
     /// ([`GraphicsMode::Native`](crate::GraphicsMode::Native)).
     pub native_window: bool,
+}
+
+/// Builder methods: `TerminalInfo::default().with_...(...)`.
+impl TerminalInfo {
+    /// Sets [`responded`](Self::responded).
+    #[must_use]
+    pub fn with_responded(mut self, responded: bool) -> Self {
+        self.responded = responded;
+        self
+    }
+
+    /// Sets [`version_string`](Self::version_string).
+    #[must_use]
+    pub fn with_version_string(mut self, version_string: Option<String>) -> Self {
+        self.version_string = version_string;
+        self
+    }
+
+    /// Sets [`name`](Self::name).
+    #[must_use]
+    pub fn with_name(mut self, name: Option<String>) -> Self {
+        self.name = name;
+        self
+    }
+
+    /// Sets [`version`](Self::version).
+    #[must_use]
+    pub fn with_version(mut self, version: Option<String>) -> Self {
+        self.version = version;
+        self
+    }
+
+    /// Sets [`device_attributes`](Self::device_attributes).
+    #[must_use]
+    pub fn with_device_attributes(mut self, device_attributes: Vec<u16>) -> Self {
+        self.device_attributes = device_attributes;
+        self
+    }
+
+    /// Sets [`sixel`](Self::sixel).
+    #[must_use]
+    pub fn with_sixel(mut self, sixel: bool) -> Self {
+        self.sixel = sixel;
+        self
+    }
+
+    /// Sets [`sixel_colors`](Self::sixel_colors).
+    #[must_use]
+    pub fn with_sixel_colors(mut self, sixel_colors: Option<u16>) -> Self {
+        self.sixel_colors = sixel_colors;
+        self
+    }
+
+    /// Sets [`sixel_max_size`](Self::sixel_max_size).
+    #[must_use]
+    pub fn with_sixel_max_size(mut self, sixel_max_size: Option<(u32, u32)>) -> Self {
+        self.sixel_max_size = sixel_max_size;
+        self
+    }
+
+    /// Sets [`kitty_graphics`](Self::kitty_graphics).
+    #[must_use]
+    pub fn with_kitty_graphics(mut self, kitty_graphics: bool) -> Self {
+        self.kitty_graphics = kitty_graphics;
+        self
+    }
+
+    /// Sets [`kitty_keyboard`](Self::kitty_keyboard).
+    #[must_use]
+    pub fn with_kitty_keyboard(mut self, kitty_keyboard: bool) -> Self {
+        self.kitty_keyboard = kitty_keyboard;
+        self
+    }
+
+    /// Sets [`sgr_pixels`](Self::sgr_pixels).
+    #[must_use]
+    pub fn with_sgr_pixels(mut self, sgr_pixels: bool) -> Self {
+        self.sgr_pixels = sgr_pixels;
+        self
+    }
+
+    /// Sets [`cell_pixels`](Self::cell_pixels).
+    #[must_use]
+    pub fn with_cell_pixels(mut self, cell_pixels: Option<(u16, u16)>) -> Self {
+        self.cell_pixels = cell_pixels;
+        self
+    }
+
+    /// Sets [`window_pixels`](Self::window_pixels).
+    #[must_use]
+    pub fn with_window_pixels(mut self, window_pixels: Option<(u32, u32)>) -> Self {
+        self.window_pixels = window_pixels;
+        self
+    }
+
+    /// Sets [`native_window`](Self::native_window).
+    #[must_use]
+    pub fn with_native_window(mut self, native_window: bool) -> Self {
+        self.native_window = native_window;
+        self
+    }
 }
 
 impl TerminalInfo {

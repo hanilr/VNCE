@@ -119,22 +119,18 @@ impl Sounds {
         let audio = Audio::new().ok();
         let rate = audio.as_ref().map_or(44_100, Audio::sample_rate);
         let effect = |preset, seed| Synth::preset(preset, seed).render(rate);
-        let lead = Synth {
-            wave: Wave::Triangle,
-            attack: 0.01,
-            decay: 0.05,
-            sustain: 0.7,
-            release: 0.06,
-            volume: 0.5,
-            ..Synth::default()
-        };
-        let bass = Synth {
-            wave: Wave::Square,
-            duty: 0.25,
-            low_pass: 1200.0,
-            volume: 0.3,
-            ..lead
-        };
+        let lead = Synth::default()
+            .with_wave(Wave::Triangle)
+            .with_attack(0.01)
+            .with_decay(0.05)
+            .with_sustain(0.7)
+            .with_release(0.06)
+            .with_volume(0.5);
+        let bass = lead
+            .with_wave(Wave::Square)
+            .with_duty(0.25)
+            .with_low_pass(1200.0)
+            .with_volume(0.3);
         let tune = |voice, notes| {
             Melody::new(132.0, voice)
                 .render(notes, rate)
@@ -149,7 +145,7 @@ impl Sounds {
             .zip(bass_line.samples())
             .map(|(m, b)| m * 0.7 + b * 0.5)
             .collect();
-        let jingle = Synth { duty: 0.3, ..lead };
+        let jingle = lead.with_duty(0.3);
         Self {
             audio,
             jump: effect(Preset::Jump, 0),
@@ -190,14 +186,14 @@ impl Sounds {
         };
         let mut voice = self.music_voice.borrow_mut();
         if on && voice.is_none() {
-            *voice = Some(audio.play_with(
-                &self.music,
-                PlayOptions {
-                    volume: Self::MUSIC_VOLUME,
-                    fade_in: Duration::from_millis(600),
-                    ..PlayOptions::music()
-                },
-            ));
+            *voice = Some(
+                audio.play_with(
+                    &self.music,
+                    PlayOptions::music()
+                        .with_volume(Self::MUSIC_VOLUME)
+                        .with_fade_in(Duration::from_millis(600)),
+                ),
+            );
         } else if !on {
             if let Some(voice) = voice.take() {
                 voice.stop(Duration::from_millis(400));
@@ -862,10 +858,7 @@ impl Scene<Shared> for Play {
             let x = ease::lerp(player.previous.0, player.body.x, alpha);
             let y = ease::lerp(player.previous.1, player.body.y, alpha);
             let (px, py) = screen(x - 1.0, y - 1.0);
-            let options = BlitOptions {
-                flip_x: player.facing_left,
-                ..BlitOptions::default()
-            };
+            let options = BlitOptions::default().with_flip_x(player.facing_left);
             self.player_sheet
                 .draw(&mut canvas, player.animator.frame(), px, py, options);
             present(frame, area, &canvas);

@@ -87,15 +87,10 @@ pub fn run_window(gpu: bool) {
         game: SceneStack::new(Play::bench(3), shared),
         frames: FRAMES,
     };
-    let options = WindowOptions {
-        size: WindowSize::Cells(200, 60),
-        vsync: false,
-        ..WindowOptions::titled("Glide bench")
-    };
-    let config = RunConfig {
-        fps: FpsLimit::Unlimited,
-        ..RunConfig::default()
-    };
+    let options = WindowOptions::titled("Glide bench")
+        .with_size(WindowSize::Cells(200, 60))
+        .with_vsync(false);
+    let config = RunConfig::default().with_fps(FpsLimit::Unlimited);
     let start = Instant::now();
     if let Err(error) = vnce::vnce_window::run(&mut game, config, &options) {
         println!("window: {error}");
@@ -141,10 +136,7 @@ pub fn run(gpu: bool) {
                 continue;
             };
             terminal.set_graphics_mode(mode);
-            let config = RunConfig {
-                fps: FpsLimit::Fixed(60),
-                ..RunConfig::default()
-            };
+            let config = RunConfig::default().with_fps(FpsLimit::Fixed(60));
             let start = Instant::now();
             if let Err(error) = run_with(&mut game, config, terminal, ScriptedDriver::new()) {
                 println!("  {mode}: {error}");

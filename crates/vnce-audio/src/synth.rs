@@ -29,16 +29,15 @@ pub enum Wave {
 /// use vnce_audio::{Preset, Synth, Wave};
 ///
 /// let coin = Synth::preset(Preset::Coin, 0).render(44_100);
-/// let custom = Synth {
-///     wave: Wave::Triangle,
-///     frequency: 220.0,
-///     slide: 1.0, // one octave up per second
-///     ..Synth::default()
-/// }
-/// .render(44_100);
+/// let custom = Synth::default()
+///     .with_wave(Wave::Triangle)
+///     .with_frequency(220.0)
+///     .with_slide(1.0) // one octave up per second
+///     .render(44_100);
 /// assert!(coin.duration().as_secs_f32() < 0.5 && custom.frames() > 0);
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct Synth {
     /// The wave shape.
     pub wave: Wave,
@@ -75,6 +74,128 @@ pub struct Synth {
     pub volume: f32,
     /// Seed of the noise wave.
     pub seed: u64,
+}
+
+/// Builder methods: `Synth::default().with_...(...)`.
+impl Synth {
+    /// Sets [`wave`](Self::wave).
+    #[must_use]
+    pub fn with_wave(mut self, wave: Wave) -> Self {
+        self.wave = wave;
+        self
+    }
+
+    /// Sets [`frequency`](Self::frequency).
+    #[must_use]
+    pub fn with_frequency(mut self, frequency: f32) -> Self {
+        self.frequency = frequency;
+        self
+    }
+
+    /// Sets [`slide`](Self::slide).
+    #[must_use]
+    pub fn with_slide(mut self, slide: f32) -> Self {
+        self.slide = slide;
+        self
+    }
+
+    /// Sets [`jump_time`](Self::jump_time).
+    #[must_use]
+    pub fn with_jump_time(mut self, jump_time: f32) -> Self {
+        self.jump_time = jump_time;
+        self
+    }
+
+    /// Sets [`jump_ratio`](Self::jump_ratio).
+    #[must_use]
+    pub fn with_jump_ratio(mut self, jump_ratio: f32) -> Self {
+        self.jump_ratio = jump_ratio;
+        self
+    }
+
+    /// Sets [`vibrato_depth`](Self::vibrato_depth).
+    #[must_use]
+    pub fn with_vibrato_depth(mut self, vibrato_depth: f32) -> Self {
+        self.vibrato_depth = vibrato_depth;
+        self
+    }
+
+    /// Sets [`vibrato_speed`](Self::vibrato_speed).
+    #[must_use]
+    pub fn with_vibrato_speed(mut self, vibrato_speed: f32) -> Self {
+        self.vibrato_speed = vibrato_speed;
+        self
+    }
+
+    /// Sets [`duty`](Self::duty).
+    #[must_use]
+    pub fn with_duty(mut self, duty: f32) -> Self {
+        self.duty = duty;
+        self
+    }
+
+    /// Sets [`duty_slide`](Self::duty_slide).
+    #[must_use]
+    pub fn with_duty_slide(mut self, duty_slide: f32) -> Self {
+        self.duty_slide = duty_slide;
+        self
+    }
+
+    /// Sets [`attack`](Self::attack).
+    #[must_use]
+    pub fn with_attack(mut self, attack: f32) -> Self {
+        self.attack = attack;
+        self
+    }
+
+    /// Sets [`decay`](Self::decay).
+    #[must_use]
+    pub fn with_decay(mut self, decay: f32) -> Self {
+        self.decay = decay;
+        self
+    }
+
+    /// Sets [`sustain`](Self::sustain).
+    #[must_use]
+    pub fn with_sustain(mut self, sustain: f32) -> Self {
+        self.sustain = sustain;
+        self
+    }
+
+    /// Sets [`hold`](Self::hold).
+    #[must_use]
+    pub fn with_hold(mut self, hold: f32) -> Self {
+        self.hold = hold;
+        self
+    }
+
+    /// Sets [`release`](Self::release).
+    #[must_use]
+    pub fn with_release(mut self, release: f32) -> Self {
+        self.release = release;
+        self
+    }
+
+    /// Sets [`low_pass`](Self::low_pass).
+    #[must_use]
+    pub fn with_low_pass(mut self, low_pass: f32) -> Self {
+        self.low_pass = low_pass;
+        self
+    }
+
+    /// Sets [`volume`](Self::volume).
+    #[must_use]
+    pub fn with_volume(mut self, volume: f32) -> Self {
+        self.volume = volume;
+        self
+    }
+
+    /// Sets [`seed`](Self::seed).
+    #[must_use]
+    pub fn with_seed(mut self, seed: u64) -> Self {
+        self.seed = seed;
+        self
+    }
 }
 
 impl Default for Synth {
@@ -415,11 +536,12 @@ pub fn note(name: &str) -> Option<f32> {
 /// ```
 /// use vnce_audio::{Melody, Synth, Wave};
 ///
-/// let tune = Melody::new(120.0, Synth { wave: Wave::Triangle, ..Synth::default() });
+/// let tune = Melody::new(120.0, Synth::default().with_wave(Wave::Triangle));
 /// let sound = tune.render("C4 E4 G4:2", 44_100).unwrap();
 /// assert!((sound.duration().as_secs_f32() - 2.0).abs() < 0.01); // 4 beats at 120 BPM
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct Melody {
     /// Beats per minute.
     pub tempo: f32,

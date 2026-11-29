@@ -496,20 +496,13 @@ mod tests {
         for (offset, kind) in [(0, KeyEventKind::Press), (hold, KeyEventKind::Release)] {
             driver.push_event(
                 Duration::from_millis(at + offset),
-                Event::Key(KeyEvent {
-                    code,
-                    modifiers: KeyModifiers::NONE,
-                    kind,
-                }),
+                Event::Key(KeyEvent::new(code, KeyModifiers::NONE, kind)),
             );
         }
     }
 
     fn terminal(width: u16, height: u16) -> Terminal<TestBackend> {
-        let capabilities = Capabilities {
-            key_release_events: true,
-            ..Capabilities::default()
-        };
+        let capabilities = Capabilities::default().with_key_release_events(true);
         Terminal::new(TestBackend::new(width, height), capabilities)
             .expect("the test backend has a size")
     }

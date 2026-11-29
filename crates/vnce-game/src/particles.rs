@@ -15,6 +15,7 @@ use crate::Rng;
 
 /// One particle.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct Particle {
     /// Position.
     pub position: Vec3,

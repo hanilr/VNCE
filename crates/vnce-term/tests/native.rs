@@ -50,11 +50,9 @@ impl Backend for Window {
     }
 
     fn terminal_info(&self) -> TerminalInfo {
-        TerminalInfo {
-            native_window: true,
-            cell_pixels: Some((8, 16)),
-            ..TerminalInfo::default()
-        }
+        TerminalInfo::default()
+            .with_native_window(true)
+            .with_cell_pixels(Some((8, 16)))
     }
 
     fn present(&mut self, frame: &FrameView<'_>) -> Option<io::Result<()>> {
@@ -142,10 +140,7 @@ fn textures_are_refused_outside_a_window() {
 fn the_window_mode_has_a_name_and_is_only_offered_in_a_window() {
     assert_eq!("window".parse::<GraphicsMode>(), Ok(GraphicsMode::Native));
     assert_eq!(GraphicsMode::Native.to_string(), "window");
-    let window = TerminalInfo {
-        native_window: true,
-        ..TerminalInfo::default()
-    };
+    let window = TerminalInfo::default().with_native_window(true);
     let capabilities = Capabilities::default();
     assert_eq!(
         GraphicsMode::available(&window, &capabilities)[0],

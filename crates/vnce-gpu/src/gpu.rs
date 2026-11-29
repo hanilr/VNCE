@@ -171,6 +171,7 @@ impl DeviceKind {
 /// Environment variables override them (see [`GpuOptions::apply_env`]), so users can
 /// choose another GPU or graphics API without changing the program.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct GpuOptions {
     /// Which GPU to prefer.
     pub power: Power,
@@ -179,6 +180,30 @@ pub struct GpuOptions {
     pub allow_software: bool,
     /// The graphics APIs that may be used.
     pub backends: Backends,
+}
+
+/// Builder methods: `GpuOptions::default().with_...(...)`.
+impl GpuOptions {
+    /// Sets [`power`](Self::power).
+    #[must_use]
+    pub fn with_power(mut self, power: Power) -> Self {
+        self.power = power;
+        self
+    }
+
+    /// Sets [`allow_software`](Self::allow_software).
+    #[must_use]
+    pub fn with_allow_software(mut self, allow_software: bool) -> Self {
+        self.allow_software = allow_software;
+        self
+    }
+
+    /// Sets [`backends`](Self::backends).
+    #[must_use]
+    pub fn with_backends(mut self, backends: Backends) -> Self {
+        self.backends = backends;
+        self
+    }
 }
 
 impl Default for GpuOptions {
@@ -240,6 +265,7 @@ impl GpuOptions {
 
 /// What kind of GPU is used, for status lines and logs.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct GpuInfo {
     /// The adapter name, for example `NVIDIA GeForce RTX 5070 Laptop GPU`.
     pub name: String,
