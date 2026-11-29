@@ -26,6 +26,8 @@ foot and most Linux terminals work; the engine picks the best way to draw pixels
     GPU.
 11. [A game in a window](11-window.md): the `window` feature, window options and
     settings, the icon, screenshots.
+12. [Gamepads and mouse look](12-gamepads-and-mouse-look.md): buttons, sticks and dead
+    zones, actions for every device, rumble, a grabbed pointer for 3D cameras.
 
 ## Setting up
 
