@@ -117,6 +117,11 @@ test = true
 name = "sfx"
 required-features = ["audio", "ui"]
 
+# Packs a folder of assets into one file.
+[[example]]
+name = "pack"
+required-features = ["assets"]
+
 # docs.rs documents every optional feature.
 [package.metadata.docs.rs]
 all-features = true

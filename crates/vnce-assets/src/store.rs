@@ -1,9 +1,10 @@
 //! The asset store: [`Assets`].
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
@@ -11,6 +12,7 @@ use vnce_raster::{Canvas, ImageError};
 
 use crate::error::{AssetError, Reason};
 use crate::name;
+use crate::pack::Pack;
 use crate::source::{self, Source};
 
 /// Pictures, sounds and text by name, loaded once and shared.
@@ -129,6 +131,97 @@ impl Assets {
         let root = root.into();
         source::check_folder(&root)?;
         Ok(Self::with_source(Source::Folder(root)))
+    }
+
+    /// A store that reads a pack file (see [`PackWriter`](crate::PackWriter)). The whole
+    /// file is read into memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the file cannot be read or is not a valid pack.
+    pub fn open_pack(path: impl AsRef<Path>) -> io::Result<Self> {
+        let path = path.as_ref();
+        let bytes = std::fs::read(path)?;
+        let pack = Pack::parse(Cow::Owned(bytes), path.display().to_string())?;
+        Ok(Self::with_source(Source::Pack(pack)))
+    }
+
+    /// A store that reads a pack in memory: a `Vec<u8>`, or a `&'static [u8]` (which is not
+    /// copied).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the bytes are not a valid pack.
+    pub fn from_pack(bytes: impl Into<Cow<'static, [u8]>>) -> io::Result<Self> {
+        let pack = Pack::parse(bytes.into(), "pack in memory".to_owned())?;
+        Ok(Self::with_source(Source::Pack(pack)))
+    }
+
+    /// A store that reads a pack embedded in the binary; [`embed!`](crate::embed) calls
+    /// it.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the bytes are not a valid pack, which means the build script did not
+    /// write them with [`build::embed_folder`](crate::build::embed_folder).
+    #[must_use]
+    pub fn embedded(bytes: &'static [u8]) -> Self {
+        match Pack::parse(Cow::Borrowed(bytes), "embedded pack".to_owned()) {
+            Ok(pack) => Self::with_source(Source::Pack(pack)),
+            Err(error) => panic!("{error}"),
+        }
+    }
+
+    /// Finds a game's assets without the game choosing where they are: a folder while it
+    /// is developed, a pack file next to the program when it is shipped.
+    ///
+    /// It takes, in order: the folder or pack file named by the environment variable
+    /// `VNCE_ASSETS`, if it is set; the folder `name` or the pack `name.pack` in the
+    /// working directory; the same next to the executable.
+    ///
+    /// ```no_run
+    /// use vnce_assets::Assets;
+    ///
+    /// let assets = Assets::discover("assets")?;
+    /// # Ok::<(), std::io::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if none of them exists, or the one found cannot be read.
+    pub fn discover(name: &str) -> io::Result<Self> {
+        let mut tried = Vec::new();
+        if let Some(path) = std::env::var_os("VNCE_ASSETS").filter(|path| !path.is_empty()) {
+            let path = PathBuf::from(path);
+            return if path.is_dir() {
+                Self::folder(path)
+            } else {
+                Self::open_pack(path)
+            };
+        }
+        let mut places = vec![PathBuf::new()];
+        if let Some(folder) = std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(Path::to_path_buf))
+        {
+            places.push(folder);
+        }
+        for place in places {
+            let folder = place.join(name);
+            if folder.is_dir() {
+                return Self::folder(folder);
+            }
+            let pack = place.join(format!("{name}.pack"));
+            if pack.is_file() {
+                return Self::open_pack(pack);
+            }
+            tried.push(folder.display().to_string());
+            tried.push(pack.display().to_string());
+        }
+        Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("no assets found (tried {})", tried.join(", ")),
+        ))
     }
 
     /// A picture: `name`, `name.png` or `name.qoi`.

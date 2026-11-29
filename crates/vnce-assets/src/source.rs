@@ -1,4 +1,4 @@
-//! Where assets come from: a folder on disk.
+//! Where assets come from: a folder on disk or a pack.
 
 use std::borrow::Cow;
 use std::fs;
@@ -8,12 +8,15 @@ use std::time::SystemTime;
 
 use crate::error::Reason;
 use crate::name;
+use crate::pack::Pack;
 
 /// The files of an asset store.
 #[derive(Debug)]
 pub(crate) enum Source {
     /// Files in a folder, read when they are first asked for.
     Folder(PathBuf),
+    /// The entries of a pack file, or of a pack embedded in the binary.
+    Pack(Pack),
 }
 
 impl Source {
@@ -22,6 +25,7 @@ impl Source {
     pub(crate) fn contains(&self, file: &str) -> bool {
         match self {
             Self::Folder(root) => exact_file(root, file).is_some(),
+            Self::Pack(pack) => pack.contains(file),
         }
     }
 
@@ -31,6 +35,7 @@ impl Source {
             Self::Folder(root) => fs::read(path_of(root, file))
                 .map(Cow::Owned)
                 .map_err(Reason::Io),
+            Self::Pack(pack) => pack.read(file),
         }
     }
 
@@ -38,6 +43,7 @@ impl Source {
     pub(crate) fn modified(&self, file: &str) -> Option<SystemTime> {
         match self {
             Self::Folder(root) => fs::metadata(path_of(root, file)).ok()?.modified().ok(),
+            Self::Pack(_) => None,
         }
     }
 
@@ -45,6 +51,7 @@ impl Source {
     pub(crate) fn origin(&self, file: &str) -> String {
         match self {
             Self::Folder(root) => path_of(root, file).display().to_string(),
+            Self::Pack(pack) => pack.origin(file),
         }
     }
 
@@ -57,6 +64,7 @@ impl Source {
                 names.sort();
                 names
             }
+            Self::Pack(pack) => pack.names(),
         }
     }
 
@@ -64,6 +72,7 @@ impl Source {
     pub(crate) fn describe(&self) -> String {
         match self {
             Self::Folder(root) => format!("folder {}", root.display()),
+            Self::Pack(pack) => format!("pack {}", pack.label()),
         }
     }
 }
