@@ -7,7 +7,7 @@ real pixels, and the game code stays the same.
 
 ```toml
 [dependencies]
-vnce = { version = "0.5", features = ["window"] }   # add "gpu", "audio" as needed
+vnce = { version = "0.6", features = ["window"] }   # add "gpu", "audio" as needed
 ```
 
 ## Starting

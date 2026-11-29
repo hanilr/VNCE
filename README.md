@@ -19,7 +19,7 @@ overview, the showcases and every example.
 </p>
 <p align="center"><em>The showcases: Glide (3D), Isle (2.5D) and Relay (2D).</em></p>
 
-> **Status:** early development, version 0.5 (Phase 27: core types, terminal layer, game
+> **Status:** early development, version 0.6 (Phase 28: core types, terminal layer, game
 > loop, pixel graphics, terminal graphics protocols, GPU rendering with light and fog,
 > widgets, game building blocks, audio, a tutorial, an optimization pass, the showcase
 > games Relay, Isle and Glide, a native window backend, a game toolkit with math, tweens,
@@ -32,7 +32,7 @@ overview, the showcases and every example.
 
 ```toml
 [dependencies]
-vnce = "0.5"
+vnce = "0.6"
 ```
 
 ```rust,no_run
@@ -73,7 +73,7 @@ For assets, `vnce_assets::Assets` loads pictures (PNG, QOI), sounds (WAV, OGG, w
 it, or from the binary itself (`vnce_assets::embed!()` with a build script), and
 `Assets::discover("assets")` picks the folder or the pack without code changes.
 
-For GPU rendering, enable the `gpu` feature (`vnce = { version = "0.5",
+For GPU rendering, enable the `gpu` feature (`vnce = { version = "0.6",
 features = ["gpu"] }`): `vnce_gpu` renders with `wgpu` (Vulkan, DX12, Metal or OpenGL, with a
 software fallback) into a `RenderTarget` that is read back into a canvas and shown like any
 other image. It comes with a full-screen shader helper (`ShaderQuad`) and a 3D mesh renderer
