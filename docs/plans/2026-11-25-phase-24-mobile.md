@@ -1,8 +1,9 @@
 # Plan: Phase 24 — Mobile platforms (Android and iOS)
 
 **Date:** 2026-11-25
-**Status:** Planned, waiting for the user's approval to start (the user asked on
-2026-11-25 for mobile as a platform)
+**Status:** In progress since 2026-11-29 (the user asked on 2026-11-25 for mobile as a
+platform; put on hold on 2026-11-29 and started again the same day; the plan details
+below were approved on 2026-11-29)
 
 ## Goal
 
@@ -52,3 +53,52 @@ never been built for them and has no touch input.
 - The CI can build for Android on Linux; iOS needs a macOS runner.
 - Terminal-only features (graphics protocols, pixel modes in cells) do not apply on
   phones; games must use `vnce::run` with the `window` feature.
+
+## Plan details (step 1, 2026-11-29)
+
+### The situation
+
+- This machine has no Android SDK, NDK or Android Rust targets (Java 21 only), and the
+  user chose not to install them for now; there is no Mac for iOS. Android and iOS code
+  is therefore checked by CI only: GitHub's Ubuntu runners have the Android SDK and NDK,
+  its macOS runners build for iOS. The work happens on the branch `phase-24-mobile`,
+  pushed for CI; it joins `main` when the user says so.
+- `vnce-window` runs its event loop with `winit`'s `pump_events`, which Android has and
+  iOS does not (iOS needs `run_app`, which never returns).
+- `SaveFile` finds the data folder from environment variables, which Android apps do not
+  have; the app's folder comes from `AndroidApp::internal_data_path`.
+- `gilrs` has no Android backend (it builds, with no pads).
+
+### Decisions (approved on 2026-11-29)
+
+1. **Android entry:** `winit`'s `android-native-activity` feature for Android targets
+   only (brings `android-activity` and `ndk`, MIT / Apache-2.0); games write
+   `android_main(app)` and call `vnce_window::android::run(app, game, config, options)`.
+   The GPU surface is dropped when the app is suspended and made again when it resumes.
+2. **Save files:** `vnce_game::save::set_data_root(path)` overrides the data folder;
+   the Android entry sets it to the app's internal data path.
+3. **Touch:** `Event::Touch(TouchEvent)` (finger id, started / moved / ended /
+   cancelled, cell and pixel); the first finger also acts as the left mouse button, so
+   click interfaces work unchanged.
+4. **On-screen controls:** `vnce_ui::TouchControls` (a d-pad and buttons, drawn over the
+   game) turn touches into the events of a virtual gamepad, so `ActionMap`'s gamepad
+   bindings drive the game.
+5. **Layout:** rotation and density already arrive as resizes and the scale factor;
+   safe areas (notches) have no API in `winit` 0.30, which the docs say.
+6. **Packaging:** `cargo-ndk` and a small Gradle project in `mobile/android`; a CI job
+   builds a debug APK; a mobile section in the shipping guide.
+7. **iOS:** compiled for `aarch64-apple-ios` by CI; opening a window there returns an
+   error saying iOS is not supported yet.
+8. **Showcase:** the platformer gets on-screen controls; Isle plays by touch (taps walk).
+9. **Tests on a phone** wait for the user's installs; the code paths that do not depend
+   on Android are tested on the desktop.
+
+### Steps (one commit each)
+
+1. This plan.
+2. Android entry and the life cycle; CI checks Android and iOS builds.
+3. Save files in the app's folder.
+4. Touch events and the mouse emulation.
+5. On-screen controls.
+6. Packaging (Gradle, cargo-ndk), the APK job, the shipping guide.
+7. The showcases by touch, docs, changelog, closing.
