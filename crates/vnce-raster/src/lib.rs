@@ -11,6 +11,7 @@
 //! - [`protocol`]: encoders for terminal graphics protocols (Kitty, Sixel, iTerm2).
 //! - PNG loading with `Canvas::from_png` / `Canvas::load_png` (feature `png`, enabled by
 //!   default).
+//! - QOI pictures with [`Canvas::from_qoi`] / [`Canvas::to_qoi`] (no feature needed).
 //!
 //! All drawing functions take signed coordinates; anything outside the canvas or the clip
 //! rectangle is ignored, so shapes can safely be partly or completely off-screen.
@@ -24,6 +25,7 @@ pub mod font;
 pub mod image;
 pub mod mode;
 pub mod protocol;
+mod qoi;
 
 pub use canvas::{BlitOptions, Canvas, ParseScaleQualityError, PixelRect, ScaleQuality};
 pub use color::{BlendMode, Rgba};

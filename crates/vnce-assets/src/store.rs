@@ -155,7 +155,10 @@ fn decode_image(bytes: &[u8]) -> Result<Canvas, ImageError> {
             "PNG pictures need the `png` feature".to_owned(),
         ));
     }
-    Err(ImageError::Decode("not a PNG picture".to_owned()))
+    if bytes.starts_with(b"qoif") {
+        return Canvas::from_qoi(bytes);
+    }
+    Err(ImageError::Decode("not a PNG or QOI picture".to_owned()))
 }
 
 impl Assets {

@@ -147,3 +147,40 @@ fn a_missing_folder_is_an_error() {
     fs::write(&file, b"x").expect("file");
     assert!(Assets::folder(file).is_err());
 }
+
+#[test]
+fn qoi_pictures() {
+    let folder = TempFolder::new("qoi");
+    let picture = vnce_raster::Canvas::filled(4, 3, vnce_raster::Rgba::new(200, 100, 50, 128));
+    folder.write("sprites/coin.qoi", &picture.to_qoi().expect("qoi"));
+    let mut assets = Assets::folder(folder.path()).expect("folder");
+    assert_eq!(*assets.image("sprites/coin").expect("coin"), picture);
+}
+
+#[cfg(feature = "audio")]
+#[test]
+fn sounds_by_name() {
+    use vnce_audio::Sound;
+
+    let folder = TempFolder::new("sounds");
+    let beep = Sound::mono(
+        8000,
+        (0..800)
+            .map(|i| if i % 20 < 10 { 0.5 } else { -0.5 })
+            .collect(),
+    );
+    folder.write("sfx/jump.wav", &beep.to_wav());
+    folder.write("broken.wav", b"RIFF....WAVE");
+    let mut assets = Assets::folder(folder.path()).expect("folder");
+
+    let jump = assets.sound("sfx/jump").expect("jump");
+    assert_eq!((jump.sample_rate(), jump.frames()), (8000, 800));
+    assert_eq!(assets.sound("sfx/jump.wav").expect("exact").frames(), 800);
+    let error = assets.sound("broken").expect_err("broken");
+    assert!(matches!(error.reason(), Reason::Sound(_)), "{error}");
+    let missing = assets.sound("ghost").expect_err("missing");
+    assert!(
+        missing.to_string().ends_with("(also tried .wav, .ogg)"),
+        "{missing}"
+    );
+}

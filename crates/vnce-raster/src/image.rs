@@ -1,4 +1,5 @@
-//! Loading images into a [`Canvas`] (PNG, behind the `png` feature).
+//! Loading images into a [`Canvas`] (PNG, behind the `png` feature) and the errors of
+//! every image format (PNG and QOI).
 
 use std::fmt;
 use std::io;
