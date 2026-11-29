@@ -8,7 +8,7 @@ use vnce_term::{Event, GamepadButton, GamepadEvent, GamepadEventKind, GamepadId}
 use crate::text::put_str;
 
 /// The gamepad id of the on-screen controls (far from the ids of real pads).
-pub const TOUCH_PAD: GamepadId = GamepadId(u32::MAX);
+pub const TOUCH_PAD: GamepadId = GamepadId::new(u32::MAX);
 
 /// Cells of one d-pad key: wide enough for a thumb.
 const KEY: (u16, u16) = (5, 3);

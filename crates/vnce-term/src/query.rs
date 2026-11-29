@@ -53,7 +53,7 @@ pub struct TerminalInfo {
 
 impl TerminalInfo {
     /// All queries, in one write. DA1 must stay last.
-    pub const REQUEST: &'static [u8] = concat!(
+    pub(crate) const REQUEST: &'static [u8] = concat!(
         // XTVERSION: terminal name and version.
         "\x1b[>0q",
         // Kitty graphics: query support with a 1x1 RGB image that is not stored.
@@ -82,7 +82,10 @@ impl TerminalInfo {
     /// Inside tmux, the Kitty graphics query and a second DA1 are also sent to the
     /// terminal around tmux (passthrough), and the answers are read until both DA1 answers
     /// arrived (or the timeout, when passthrough is off).
-    pub fn query<B: Backend + ?Sized>(backend: &mut B, timeout: Duration) -> io::Result<Self> {
+    pub(crate) fn query<B: Backend + ?Sized>(
+        backend: &mut B,
+        timeout: Duration,
+    ) -> io::Result<Self> {
         let answer = if crate::tmux::inside() {
             let request = Self::tmux_request();
             backend.query(&request, timeout, &|answer| {
@@ -97,7 +100,7 @@ impl TerminalInfo {
     /// [`TerminalInfo::REQUEST`] followed by the Kitty graphics query and DA1 wrapped for
     /// tmux passthrough.
     #[must_use]
-    pub fn tmux_request() -> Vec<u8> {
+    pub(crate) fn tmux_request() -> Vec<u8> {
         let mut request = Self::REQUEST.to_vec();
         crate::tmux::wrap(b"\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\", &mut request);
         crate::tmux::wrap(b"\x1b[c", &mut request);
@@ -106,6 +109,8 @@ impl TerminalInfo {
 
     /// Parses the terminal's answers. Unknown or malformed sequences are ignored.
     #[must_use]
+    // Public for the robustness tests only; hidden and outside the SemVer promise.
+    #[doc(hidden)]
     pub fn parse(answer: &[u8]) -> Self {
         let mut info = Self::default();
         for sequence in sequences(answer) {

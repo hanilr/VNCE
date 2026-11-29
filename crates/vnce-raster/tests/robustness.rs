@@ -13,7 +13,7 @@
 use vnce_core::{Buffer, Cell, Rect, Size};
 #[cfg(feature = "png")]
 use vnce_raster::protocol::iterm2;
-use vnce_raster::protocol::{base64, kitty, sixel};
+use vnce_raster::protocol::{kitty, sixel};
 use vnce_raster::{
     BlendMode, BlitOptions, Canvas, PixelMode, PixelRect, Quality, RenderOptions, Rgba,
 };
@@ -295,17 +295,6 @@ fn decode_base64(text: &[u8]) -> Vec<u8> {
         out.extend_from_slice(&bits.to_be_bytes()[1..digits.len()]);
     }
     out
-}
-
-#[test]
-fn base64_round_trips() {
-    let mut rng = Rng::new(5);
-    for _ in 0..500 {
-        let data: Vec<u8> = (0..rng.below(100)).map(|_| rng.next() as u8).collect();
-        let encoded = base64::encode(&data);
-        assert_eq!(encoded.len(), data.len().div_ceil(3) * 4);
-        assert_eq!(decode_base64(&encoded), data);
-    }
 }
 
 #[test]

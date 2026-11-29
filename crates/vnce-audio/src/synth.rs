@@ -428,7 +428,15 @@ pub struct Melody {
 
 /// A note that [`Melody::render`] could not read.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ParseNoteError(pub String);
+pub struct ParseNoteError(String);
+
+impl ParseNoteError {
+    /// The text that is not a note.
+    #[must_use]
+    pub fn note(&self) -> &str {
+        &self.0
+    }
+}
 
 impl fmt::Display for ParseNoteError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

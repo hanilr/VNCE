@@ -30,6 +30,7 @@ pub fn encode_into(data: &[u8], out: &mut Vec<u8>) {
 
 /// The base64 encoding of `data`.
 #[must_use]
+#[cfg(test)]
 pub fn encode(data: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     encode_into(data, &mut out);
@@ -80,6 +81,23 @@ mod tests {
         }
         let all: Vec<u8> = (0..=255).collect();
         assert_eq!(decode(&encode(&all)), all);
+    }
+
+    #[test]
+    fn base64_round_trips() {
+        // Pseudo-random lengths and bytes from a small linear congruential generator.
+        let mut state = 5_u32;
+        let mut next = || {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            state >> 8
+        };
+        for _ in 0..500 {
+            let len = next() % 100;
+            let data: Vec<u8> = (0..len).map(|_| next().to_le_bytes()[0]).collect();
+            let encoded = encode(&data);
+            assert_eq!(encoded.len(), data.len().div_ceil(3) * 4);
+            assert_eq!(decode(&encoded), data);
+        }
     }
 
     #[test]

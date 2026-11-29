@@ -25,6 +25,7 @@ pub fn wrap(sequence: &[u8], out: &mut Vec<u8>) {
 /// Appends every escape sequence of `data` wrapped on its own (tmux limits the size of one
 /// passthrough sequence, so long Kitty transfers stay in their chunks). Sequences end
 /// with `ESC \`; anything after the last one is wrapped as it is.
+#[cfg(test)]
 pub fn wrap_each(data: &[u8], out: &mut Vec<u8>) {
     let mut rest = data;
     while !rest.is_empty() {

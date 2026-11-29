@@ -480,7 +480,7 @@ mod tests {
             .bind(Action::Left, Binding::stick(GamepadAxis::LeftX, false))
             .bind(Action::Right, Binding::stick(GamepadAxis::LeftX, true));
         let mut input = InputState::new(true, Duration::from_millis(500));
-        let pad = |kind| Event::Gamepad(GamepadEvent::new(GamepadId(0), kind));
+        let pad = |kind| Event::Gamepad(GamepadEvent::new(GamepadId::new(0), kind));
         let now = Instant::now();
         input.handle_event(
             &pad(GamepadEventKind::ButtonPressed(GamepadButton::South)),

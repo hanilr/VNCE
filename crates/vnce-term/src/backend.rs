@@ -135,7 +135,7 @@ static PANIC_HOOK: Once = Once::new();
 ///
 /// `crossterm` is only used for platform-specific work: raw mode, terminal size, input
 /// modes and (on Windows) enabling virtual terminal processing. All drawing output is
-/// produced by [`ansi`](crate::ansi).
+/// produced by the engine's own escape sequence writer.
 #[derive(Debug)]
 pub struct CrosstermBackend {
     stdout: io::Stdout,

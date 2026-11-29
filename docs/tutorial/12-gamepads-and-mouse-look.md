@@ -31,7 +31,7 @@ use vnce::vnce_term::{Event, GamepadAxis, GamepadButton, GamepadEvent, GamepadEv
 
 // The engine feeds every event to the input state; here we do it by hand.
 let mut input = InputState::new(true, Duration::from_millis(500));
-let pad = GamepadId(0);
+let pad = GamepadId::new(0);
 let now = Instant::now();
 for kind in [
     GamepadEventKind::Connected("Pad".into()),

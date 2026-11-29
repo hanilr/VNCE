@@ -46,13 +46,12 @@ impl From<io::Error> for ImageError {
     }
 }
 
+/// Converts a PNG decoding error (a private function, so `png` stays out of the public API).
 #[cfg(feature = "png")]
-impl From<png::DecodingError> for ImageError {
-    fn from(error: png::DecodingError) -> Self {
-        match error {
-            png::DecodingError::IoError(error) => Self::Io(error),
-            other => Self::Decode(other.to_string()),
-        }
+fn decoding_error(error: png::DecodingError) -> ImageError {
+    match error {
+        png::DecodingError::IoError(error) => ImageError::Io(error),
+        other => ImageError::Decode(other.to_string()),
     }
 }
 
@@ -71,12 +70,12 @@ impl Canvas {
     pub fn from_png(bytes: &[u8]) -> Result<Self, ImageError> {
         let mut decoder = png::Decoder::new(Cursor::new(bytes));
         decoder.set_transformations(png::Transformations::normalize_to_color8());
-        let mut reader = decoder.read_info()?;
+        let mut reader = decoder.read_info().map_err(decoding_error)?;
         let size = reader
             .output_buffer_size()
             .ok_or_else(|| ImageError::Decode("image is too large".into()))?;
         let mut data = vec![0; size];
-        let info = reader.next_frame(&mut data)?;
+        let info = reader.next_frame(&mut data).map_err(decoding_error)?;
         let data = &data[..info.buffer_size()];
 
         let pixels: Vec<Rgba> = match info.color_type {

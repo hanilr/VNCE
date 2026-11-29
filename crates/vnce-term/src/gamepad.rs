@@ -11,7 +11,21 @@ use std::hash::{Hash, Hasher};
 /// Which gamepad an event comes from. Ids are given out as pads connect and stay the same
 /// while a pad is connected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
-pub struct GamepadId(pub u32);
+pub struct GamepadId(u32);
+
+impl GamepadId {
+    /// The gamepad with the number `id`.
+    #[must_use]
+    pub const fn new(id: u32) -> Self {
+        Self(id)
+    }
+
+    /// The gamepad's number.
+    #[must_use]
+    pub const fn get(self) -> u32 {
+        self.0
+    }
+}
 
 /// A gamepad button in the standard layout.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]

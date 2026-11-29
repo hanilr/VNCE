@@ -40,7 +40,7 @@ pub struct TerminalOptions {
     pub keyboard_enhancement: bool,
     /// Ask the terminal what it supports when entering ([`Terminal::info`]): name and
     /// version, graphics protocols, cell size in pixels, keyboard protocol. Takes at most
-    /// [`QUERY_TIMEOUT`](crate::query::QUERY_TIMEOUT), usually a few milliseconds.
+    /// 300 milliseconds, usually a few.
     pub query_terminal: bool,
 }
 

@@ -869,7 +869,7 @@ mod tests {
     }
 
     fn pad(id: u32, kind: GamepadEventKind) -> Event {
-        Event::Gamepad(vnce_term::GamepadEvent::new(GamepadId(id), kind))
+        Event::Gamepad(vnce_term::GamepadEvent::new(GamepadId::new(id), kind))
     }
 
     #[test]
@@ -879,13 +879,16 @@ mod tests {
         input.handle_event(&pad(1, GamepadEventKind::Connected("Pad".into())), t);
         input.handle_event(&pad(2, GamepadEventKind::Connected("Other".into())), t);
         assert_eq!(input.gamepads().count(), 2);
-        assert_eq!(input.gamepad(GamepadId(1)).map(Gamepad::name), Some("Pad"));
+        assert_eq!(
+            input.gamepad(GamepadId::new(1)).map(Gamepad::name),
+            Some("Pad")
+        );
         let south = GamepadButton::South;
         input.handle_event(&pad(2, GamepadEventKind::ButtonPressed(south)), t);
         input.begin_update(t);
         assert!(input.is_button_down(south) && input.was_button_pressed(south));
-        assert!(input.was_pad_button_pressed(GamepadId(2), south));
-        assert!(!input.was_pad_button_pressed(GamepadId(1), south));
+        assert!(input.was_pad_button_pressed(GamepadId::new(2), south));
+        assert!(!input.was_pad_button_pressed(GamepadId::new(1), south));
         input.end_update();
         input.begin_update(t);
         assert!(input.is_button_down(south) && !input.was_button_pressed(south));
@@ -918,7 +921,7 @@ mod tests {
         assert!(input.axis(x) < -0.7);
         assert!(input.is_stick_down(x, false) && input.was_stick_pressed(x, false));
         assert!(!input.is_stick_down(x, true));
-        let pad0 = input.gamepad(GamepadId(0)).unwrap();
+        let pad0 = input.gamepad(GamepadId::new(0)).unwrap();
         assert!((pad0.axis_raw(x) + 0.8).abs() < f32::EPSILON);
         input.end_update();
         input.handle_event(&pad(0, GamepadEventKind::AxisChanged(x, 1.0)), t);

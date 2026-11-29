@@ -124,7 +124,7 @@ mod real {
     }
 
     fn id(id: gilrs::GamepadId) -> GamepadId {
-        GamepadId(u32::try_from(usize::from(id)).unwrap_or(u32::MAX))
+        GamepadId::new(u32::try_from(usize::from(id)).unwrap_or(u32::MAX))
     }
 
     /// gilrs' buttons in the engine's layout (gilrs calls the shoulders `LeftTrigger` and

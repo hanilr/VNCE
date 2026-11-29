@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (breaking)
+
+- Fewer internals in the public API (Phase 29, the road to 1.0.0): the modules
+  `vnce_term::{ansi, tmux, query}` and `vnce_raster::protocol::base64` are private
+  (`TerminalInfo` stays at the crate root); `TerminalInfo::{REQUEST, query,
+  tmux_request}` are private.
+- `ImageError` no longer converts from `png::DecodingError`, so `png` is not part of the
+  API.
+- `GamepadId`, `ParseNoteError` and `WindowError` keep their inside private:
+  `GamepadId::new` / `get`, `ParseNoteError::note`, `WindowError::message`.
+
 ## [0.6.0] - 2026-11-29
 
 ### Added

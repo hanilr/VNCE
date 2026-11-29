@@ -68,6 +68,7 @@ pub fn reset_style<W: Write>(out: &mut W) -> io::Result<()> {
 /// # Errors
 ///
 /// Returns any error from the writer.
+#[cfg(test)]
 pub fn hide_cursor<W: Write>(out: &mut W) -> io::Result<()> {
     write!(out, "{CSI}?25l")
 }
@@ -77,6 +78,7 @@ pub fn hide_cursor<W: Write>(out: &mut W) -> io::Result<()> {
 /// # Errors
 ///
 /// Returns any error from the writer.
+#[cfg(test)]
 pub fn show_cursor<W: Write>(out: &mut W) -> io::Result<()> {
     write!(out, "{CSI}?25h")
 }
@@ -86,6 +88,7 @@ pub fn show_cursor<W: Write>(out: &mut W) -> io::Result<()> {
 /// # Errors
 ///
 /// Returns any error from the writer.
+#[cfg(test)]
 pub fn enter_alternate_screen<W: Write>(out: &mut W) -> io::Result<()> {
     write!(out, "{CSI}?1049h")
 }
@@ -95,6 +98,7 @@ pub fn enter_alternate_screen<W: Write>(out: &mut W) -> io::Result<()> {
 /// # Errors
 ///
 /// Returns any error from the writer.
+#[cfg(test)]
 pub fn leave_alternate_screen<W: Write>(out: &mut W) -> io::Result<()> {
     write!(out, "{CSI}?1049l")
 }

@@ -857,7 +857,15 @@ impl Driver for WindowDriver {
 
 /// Why the window could not be opened.
 #[derive(Debug)]
-pub struct WindowError(pub String);
+pub struct WindowError(pub(crate) String);
+
+impl WindowError {
+    /// What went wrong.
+    #[must_use]
+    pub fn message(&self) -> &str {
+        &self.0
+    }
+}
 
 impl std::fmt::Display for WindowError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

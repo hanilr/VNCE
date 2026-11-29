@@ -8,7 +8,7 @@
 //! The encoders only produce bytes; placing images on the screen is the job of the
 //! terminal layer.
 
-pub mod base64;
+mod base64;
 #[cfg(feature = "png")]
 pub mod iterm2;
 pub mod kitty;
