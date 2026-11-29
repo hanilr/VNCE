@@ -28,6 +28,8 @@ pub mod protocol;
 
 pub use canvas::{BlitOptions, Canvas, ParseScaleQualityError, PixelRect, ScaleQuality};
 pub use color::{BlendMode, Rgba};
+#[cfg(feature = "ttf")]
+pub use font::ttf::{FontData, GlyphBitmap, LineMetrics, TtfFace};
 pub use font::{Font, FontError};
 #[cfg(feature = "png")]
 pub use image::ImageError;

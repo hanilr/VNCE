@@ -1,7 +1,7 @@
 # Plan: Maintained font crates (before 0.3.2)
 
 **Date:** 2026-11-29
-**Status:** Approved on 2026-11-29, in progress
+**Status:** Done on 2026-11-29 (approved the same day)
 
 ## Goal
 
@@ -46,3 +46,29 @@ Nothing is removed; `TtfFace` is added (with `ttf`). A patch release stays possi
 
 - Glyphs may look slightly different from `fontdue`'s (edge pixels).
 - `harfrust`'s API differs a little from `rustybuzz`; the shaping is the same algorithm.
+
+## Results
+
+Steps 2 and 3 became one commit: the workspace's dependency list changes for both crates
+at once, so neither builds alone.
+
+- `vnce_raster::TtfFace` (feature `ttf`): bytes shared in an `Arc`, a `skrifa::FontRef`
+  made on each call (it parses only the table directory), `glyph_index`, `chars`,
+  `has_outlines`, `line_metrics` (`LineMetrics` with the gap between lines),
+  `advance`, `rasterize` (`GlyphBitmap`: the outline flipped and drawn with
+  `ab_glyph_rasterizer`). `Font::from_ttf` uses it.
+- `vnce-window`: the bundled font, the system fonts (character maps read with `skrifa`,
+  fonts loaded as `TtfFace`) and shaping (`harfrust::Font` from the face's shared bytes,
+  `ShaperFont`, `shape`) on the new crates. `fontdue`, `rustybuzz` and the direct
+  `ttf-parser` dependency are gone.
+- `ttf-parser` is still in the lock file through `winit`'s Wayland window decorations
+  (`sctk-adwaita` draws the title with `ab_glyph`). Asked on 2026-11-29: the user chose
+  to ignore RUSTSEC-2026-0192 in `deny.toml` with that reason (dropped when `winit`
+  moves off it) rather than turning off the title text of Wayland decorations.
+- Measured on Windows: loading Microsoft YaHei (20 MB) as a face takes 0.01 ms (207 ms
+  with `fontdue`), plus reading and copying the file; 2000 CJK glyphs at 16 px take 4.1
+  µs each. The window renderer's perf test, old and new interleaved four times: text on
+  all cells 0.481 → 0.507 ms (frames reuse the atlas, so this is within the noise),
+  pictures the same. The `scripts` example looks the same by eye.
+- The shaping test prints the family it shaped Arabic with (Segoe UI on Windows), to
+  see on macOS CI which font gave an empty run with `fontdue`.

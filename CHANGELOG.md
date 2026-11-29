@@ -12,9 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Text in every language (Phase 22): tests run every major script, emoji sequences and
   combining marks through the buffer, the diff, the terminal output and the widgets.
 - The native window draws symbols its bundled font lacks from the fonts installed on the
-  system (`fontdb`, `ttf-parser`), lays out combining marks on their letter, shows
+  system (`fontdb`, `skrifa`), lays out combining marks on their letter, shows
   right-to-left text right to left (`unicode-bidi`) and shapes Arabic, Hebrew, Indic,
-  Thai and similar scripts (`rustybuzz`). Emoji are drawn in one color.
+  Thai and similar scripts (`harfrust`). Emoji are drawn in one color.
 - Input methods: `Event::Ime` with `ImeEvent::Preedit` and `ImeEvent::Commit`,
   `WindowRequest::Ime` and `Context::set_ime`; `TextInputState` shows composed text
   underlined at the cursor (`preedit`) and reports the cursor's cell (`cursor_cell`).
@@ -25,6 +25,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of `vnce-raster` and `vnce`) rasterizes TrueType / OpenType fonts; fonts can have wide
   glyphs over two cells (`Font::is_wide`). `FontError`.
 - Example `scripts`: a line in many scripts and a text field, in a terminal or a window.
+
+- `vnce_raster::TtfFace` (feature `ttf`): a TrueType / OpenType face with character
+  lookup, metrics and glyph pictures at any size (`GlyphBitmap`, `LineMetrics`).
+
+### Changed
+
+- Fonts are read with `skrifa` and drawn with `ab_glyph_rasterizer` instead of `fontdue`
+  (whose `ttf-parser` RustSec marked unmaintained), in the window and in
+  `Font::from_ttf`; a font now loads without parsing it up front (a 20 MB CJK font: 207 ms
+  before, well under a millisecond now, plus reading the file).
 
 ### Fixed
 

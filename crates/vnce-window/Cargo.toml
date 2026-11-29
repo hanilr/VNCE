@@ -24,15 +24,14 @@ workspace = true
 [dependencies]
 bytemuck.workspace = true
 fontdb.workspace = true
-fontdue.workspace = true
 gilrs = { workspace = true, optional = true }
+harfrust.workspace = true
 pollster.workspace = true
-rustybuzz.workspace = true
-ttf-parser.workspace = true
+skrifa.workspace = true
 unicode-bidi.workspace = true
 vnce-core.workspace = true
 vnce-gpu.workspace = true
-vnce-raster = { workspace = true, features = ["png"] }
+vnce-raster = { workspace = true, features = ["png", "ttf"] }
 vnce-runtime.workspace = true
 vnce-term.workspace = true
 winit.workspace = true

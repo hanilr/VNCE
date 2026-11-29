@@ -7,7 +7,7 @@
 
 use std::cell::RefCell;
 
-use fontdue::{Font as FontFile, FontSettings};
+use vnce_raster::{GlyphBitmap, TtfFace};
 
 use crate::fallback::Fallback;
 
@@ -66,7 +66,7 @@ impl Glyph {
 /// The font at one pixel size, with the size of a cell.
 #[derive(Debug)]
 pub struct Font {
-    file: FontFile,
+    file: TtfFace,
     px: f32,
     cell: (u32, u32),
     /// Distance from the top of a cell to the baseline.
@@ -77,8 +77,7 @@ pub struct Font {
 
 /// One character of a symbol, rasterized, at its place in the line of the symbol.
 struct Piece {
-    metrics: fontdue::Metrics,
-    bitmap: Vec<u8>,
+    bitmap: GlyphBitmap,
     /// Where its origin is, from the start of the symbol.
     pen: f32,
     /// How far it is raised above the baseline (marks placed by shaping).
@@ -102,8 +101,7 @@ impl Font {
     /// Never: the bundled font is valid (checked by the tests).
     #[must_use]
     pub fn new(px: f32) -> Self {
-        let file =
-            FontFile::from_bytes(FONT, FontSettings::default()).expect("the bundled font is valid");
+        let file = TtfFace::new(FONT, 0).expect("the bundled font is valid");
         let mut font = Self {
             file,
             px: 0.0,
@@ -119,12 +117,15 @@ impl Font {
     pub fn set_px(&mut self, px: f32) {
         let file = &self.file;
         let px = px.max(4.0);
-        let advance = file.metrics('M', px).advance_width;
-        let (ascent, height) = file
-            .horizontal_line_metrics(px)
-            .map_or((px * 0.8, px * 1.2), |m| {
-                (m.ascent, m.ascent - m.descent + m.line_gap)
-            });
+        let advance = file
+            .glyph_index('M')
+            .map_or(px * 0.6, |m| file.advance(m, px));
+        let line = file.line_metrics(px);
+        let (ascent, height) = if line.ascent > line.descent {
+            (line.ascent, line.ascent - line.descent + line.line_gap)
+        } else {
+            (px * 0.8, px * 1.2)
+        };
         let cell = (
             advance.round().max(1.0) as u32,
             height.round().max(2.0) as u32,
@@ -212,21 +213,7 @@ impl Font {
         // Centered across the cells, standing on the baseline.
         let start = ((width as f32 - advance) / 2.0).round() as i32;
         for piece in &pieces {
-            let metrics = &piece.metrics;
-            let left = start + piece.pen.round() as i32 + metrics.xmin;
-            let top = (self.baseline - metrics.height as f32 - metrics.ymin as f32).round() as i32;
-            for row in 0..metrics.height {
-                for column in 0..metrics.width {
-                    let (x, y) = (left + column as i32, top + row as i32);
-                    if x >= 0 && y >= 0 {
-                        glyph.set(
-                            x as u32,
-                            y as u32,
-                            piece.bitmap[row * metrics.width + column],
-                        );
-                    }
-                }
-            }
+            paint(&mut glyph, piece, start, self.baseline);
         }
         glyph
     }
@@ -239,25 +226,25 @@ impl Font {
         let mut pieces = Vec::with_capacity(chars.len());
         let mut pen = 0.0;
         for (index, &c) in chars.iter().enumerate() {
-            let file = if self.file.lookup_glyph_index(c) != 0 {
-                Some(&self.file)
-            } else {
-                fallback.font_for(c)
+            let found = match self.file.glyph_index(c) {
+                Some(glyph) => Some((&self.file, glyph)),
+                None => fallback
+                    .font_for(c)
+                    .and_then(|file| Some((file, file.glyph_index(c)?))),
             };
-            let Some(file) = file else {
+            let Some((file, id)) = found else {
                 if index == 0 {
                     return None;
                 }
                 continue;
             };
-            let (metrics, bitmap) = file.rasterize(c, px);
+            let bitmap = file.rasterize(id, px);
+            pen += bitmap.advance;
             pieces.push(Piece {
-                metrics,
+                pen: pen - bitmap.advance,
                 bitmap,
-                pen,
                 rise: 0.0,
             });
-            pen += metrics.advance_width;
         }
         Some(pieces)
     }
@@ -287,36 +274,29 @@ impl Font {
     fn shape_run(&self, text: &str, rtl: bool, width: u32, height: u32) -> Option<Glyph> {
         let missing = text
             .chars()
-            .find(|&c| !c.is_whitespace() && self.file.lookup_glyph_index(c) == 0);
+            .find(|&c| !c.is_whitespace() && !self.file.has_glyph(c));
         let mut fallback = self.fallback.borrow_mut();
-        let (data, face_index, index) = match missing {
-            None => (std::sync::Arc::from(FONT), 0, None),
-            Some(c) => {
-                let index = fallback.index_for(c)?;
-                let (data, face_index) = fallback.data(index)?;
-                (data, face_index, Some(index))
-            }
-        };
-        let file = match index {
+        let file = match missing {
             None => &self.file,
-            Some(index) => fallback.font(index),
+            Some(c) => fallback.font_for(c)?,
         };
-        let face = rustybuzz::Face::from_slice(&data, face_index)?;
-        let mut buffer = rustybuzz::UnicodeBuffer::new();
+        let shaping = harfrust::Font::new(file.data(), file.index())?;
+        let shaper = harfrust::ShaperFont::new(&shaping);
+        let mut buffer = harfrust::Buffer::new();
         buffer.push_str(text);
         buffer.set_direction(if rtl {
-            rustybuzz::Direction::RightToLeft
+            harfrust::Direction::RightToLeft
         } else {
-            rustybuzz::Direction::LeftToRight
+            harfrust::Direction::LeftToRight
         });
         buffer.guess_segment_properties();
-        let shaped = rustybuzz::shape(&face, &[], buffer);
-        let units = face.units_per_em().max(1) as f32;
-        let glyphs: Vec<(u16, rustybuzz::GlyphPosition)> = shaped
+        harfrust::shape(&shaper, &mut buffer, harfrust::ShapeOptions::default()).ok()?;
+        let units = f32::from(file.units_per_em());
+        let glyphs: Vec<(u32, harfrust::GlyphPosition)> = buffer
             .glyph_infos()
             .iter()
-            .zip(shaped.glyph_positions())
-            .map(|(info, position)| (u16::try_from(info.glyph_id).unwrap_or(0), *position))
+            .zip(buffer.glyph_positions())
+            .map(|(info, position)| (info.glyph_id, *position))
             .collect();
         // The pieces at `px`: where each glyph goes, from the start of the run.
         let lay_out = |px: f32| {
@@ -324,9 +304,8 @@ impl Font {
             let mut pen = 0.0;
             let mut pieces = Vec::with_capacity(glyphs.len());
             for &(id, position) in &glyphs {
-                let (metrics, bitmap) = file.rasterize_indexed(id, px);
+                let bitmap = file.rasterize(id, px);
                 pieces.push(Piece {
-                    metrics,
                     bitmap,
                     pen: pen + position.x_offset as f32 * k,
                     rise: position.y_offset as f32 * k,
@@ -360,24 +339,26 @@ impl Font {
         };
         let mut glyph = Glyph::blank(width, height);
         for piece in &pieces {
-            let metrics = &piece.metrics;
-            let left = start + piece.pen.round() as i32 + metrics.xmin;
-            let top = (self.baseline - piece.rise - metrics.height as f32 - metrics.ymin as f32)
-                .round() as i32;
-            for row in 0..metrics.height {
-                for column in 0..metrics.width {
-                    let (x, y) = (left + column as i32, top + row as i32);
-                    if x >= 0 && y >= 0 {
-                        glyph.set(
-                            x as u32,
-                            y as u32,
-                            piece.bitmap[row * metrics.width + column],
-                        );
-                    }
-                }
-            }
+            paint(&mut glyph, piece, start, self.baseline);
         }
         Some(glyph)
+    }
+}
+
+/// Draws `piece` into `glyph`: its pen from column `start`, standing on the baseline (or
+/// raised by its rise).
+fn paint(glyph: &mut Glyph, piece: &Piece, start: i32, baseline: f32) {
+    let bitmap = &piece.bitmap;
+    let left = start + piece.pen.round() as i32 + bitmap.left;
+    let top = (baseline - piece.rise - bitmap.height as f32 - bitmap.bottom as f32).round() as i32;
+    for row in 0..bitmap.height {
+        for column in 0..bitmap.width {
+            let (x, y) = (left + column as i32, top + row as i32);
+            if x >= 0 && y >= 0 {
+                let value = bitmap.coverage[(row * bitmap.width + column) as usize];
+                glyph.set(x as u32, y as u32, value);
+            }
+        }
     }
 }
 
@@ -396,18 +377,18 @@ fn extent(pieces: &[Piece]) -> (f32, f32, f32) {
         .iter()
         .map(|p| {
             p.pen
-                + p.metrics
-                    .advance_width
-                    .max(p.metrics.xmin as f32 + p.metrics.width as f32)
+                + p.bitmap
+                    .advance
+                    .max(p.bitmap.left as f32 + p.bitmap.width as f32)
         })
         .fold(0.0, f32::max);
     let above = pieces
         .iter()
-        .map(|p| (p.metrics.ymin + p.metrics.height as i32) as f32 + p.rise)
+        .map(|p| (p.bitmap.bottom + p.bitmap.height as i32) as f32 + p.rise)
         .fold(0.0, f32::max);
     let below = pieces
         .iter()
-        .map(|p| -(p.metrics.ymin as f32) - p.rise)
+        .map(|p| -(p.bitmap.bottom as f32) - p.rise)
         .fold(0.0, f32::max);
     (advance, above, below)
 }
@@ -803,6 +784,13 @@ mod tests {
             eprintln!("skipped: no installed font has Arabic");
             return;
         }
+        // Which font it is shows in the test output (for CI machines with other fonts).
+        let family = font
+            .fallback
+            .borrow_mut()
+            .family_for('ب')
+            .map(str::to_owned);
+        eprintln!("Arabic from {family:?}");
         let style = GlyphStyle::default();
         let run = font.run("ببب", true, 6, style);
         let (cell_width, height) = font.cell_size();

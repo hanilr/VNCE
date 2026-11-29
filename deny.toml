@@ -7,7 +7,12 @@ all-features = true
 [advisories]
 # Every security advisory and unmaintained warning fails the check unless listed here
 # with a reason.
-ignore = []
+ignore = [
+    # `ttf-parser` is unmaintained. vnce itself moved to `skrifa` in 0.3.2; it is left only
+    # through winit's Wayland window decorations (sctk-adwaita draws the title text with
+    # ab_glyph). Drop this when winit no longer uses it.
+    { id = "RUSTSEC-2026-0192", reason = "only through winit's Wayland title text; vnce uses skrifa" },
+]
 
 [licenses]
 # Licenses compatible with Apache-2.0 that dependencies may use.

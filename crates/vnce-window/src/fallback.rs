@@ -3,18 +3,19 @@
 //!
 //! The system's fonts are listed (with `fontdb`) the first time a symbol is missing. A
 //! short list of families per platform is tried first, then every other font. Which
-//! characters a font has is read from its character map (with `ttf-parser`, which takes
-//! microseconds); only a font that has a wanted character is loaded for drawing (with
-//! `fontdue`, which takes up to a few hundred milliseconds for a large CJK font). The
-//! answers are kept, so every font is read and loaded at most once.
+//! characters a font has is read from its character map (with `skrifa`, which takes
+//! microseconds; `ttf-parser` until 0.3.2); only a font that has a wanted character is
+//! loaded for drawing (a `TtfFace`: its bytes are copied, nothing is parsed up front;
+//! `fontdue` took up to a few hundred milliseconds for a large CJK font). The answers are
+//! kept, so every font is read and loaded at most once.
 
 use std::collections::HashMap;
-use std::sync::Arc;
 
-use fontdue::{Font as FontFile, FontSettings};
+use skrifa::{FontRef, MetadataProvider};
+use vnce_raster::TtfFace;
 
 /// Families tried first, before every other installed font: good coverage of many scripts
-/// with outlines `fontdue` can draw (color-only emoji fonts are skipped anyway).
+/// with outlines `TtfFace` can draw (color-only emoji fonts are skipped anyway).
 #[cfg(target_os = "windows")]
 const PREFERRED: &[&str] = &[
     "Segoe UI",
@@ -83,11 +84,10 @@ pub struct Fallback {
     database: Option<fontdb::Database>,
     /// Every usable face, the preferred families first.
     faces: Vec<Face>,
-    /// Fonts loaded for drawing.
-    loaded: Vec<FontFile>,
-    /// For every loaded font: its face, and its file's bytes once a run of text was
-    /// shaped with it (copied only then; most fallback fonts never need them).
-    data: Vec<(fontdb::ID, Option<Arc<[u8]>>)>,
+    /// Fonts loaded for drawing, with their family names (for messages). A loaded face
+    /// keeps its file's bytes, which shaping a run of text with it needs too (before
+    /// 0.3.2 they were copied only then, as `fontdue` did not keep them).
+    loaded: Vec<(TtfFace, String)>,
     /// The answer for every character asked for: an index into `loaded`, or `None` when
     /// no font has it.
     chars: HashMap<char, Option<usize>>,
@@ -104,12 +104,19 @@ impl std::fmt::Debug for Fallback {
 }
 
 impl Fallback {
-    /// A system font that has `c`, or `None` if no installed font has it.
-    pub fn font_for(&mut self, c: char) -> Option<&FontFile> {
-        self.index_for(c).map(|index| &self.loaded[index])
+    /// A system font that has `c`, or `None` if no installed font has it. (The bytes and
+    /// face index of the font, for shaping text with it, are in the `TtfFace`.)
+    pub fn font_for(&mut self, c: char) -> Option<&TtfFace> {
+        self.index_for(c).map(|index| &self.loaded[index].0)
     }
 
-    /// The index of a loaded system font that has `c` (see [`Fallback::font`]).
+    /// The family name of the system font that has `c`, for messages and tests.
+    #[cfg_attr(not(test), allow(dead_code, reason = "read by the tests"))]
+    pub fn family_for(&mut self, c: char) -> Option<&str> {
+        self.index_for(c).map(|index| self.loaded[index].1.as_str())
+    }
+
+    /// The index of a loaded system font that has `c` (into the loaded fonts).
     pub fn index_for(&mut self, c: char) -> Option<usize> {
         if let Some(&answer) = self.chars.get(&c) {
             answer
@@ -118,22 +125,6 @@ impl Fallback {
             self.chars.insert(c, answer);
             answer
         }
-    }
-
-    /// The loaded font `index` (from [`Fallback::index_for`]).
-    pub fn font(&self, index: usize) -> &FontFile {
-        &self.loaded[index]
-    }
-
-    /// The bytes and face index of loaded font `index`, for shaping text with it.
-    pub fn data(&mut self, index: usize) -> Option<(Arc<[u8]>, u32)> {
-        let database = self.database.as_ref()?;
-        let (id, data) = self.data.get_mut(index)?;
-        if data.is_none() {
-            *data = database.with_face_data(*id, |bytes, _| Arc::from(bytes));
-        }
-        let face_index = database.face(*id)?.index;
-        data.clone().map(|data| (data, face_index))
     }
 
     /// Looks `c` up in the faces in order, loading the first one that has it.
@@ -153,18 +144,13 @@ impl Fallback {
             if let Some(index) = face.loaded {
                 return Some(index);
             }
-            let font = database.with_face_data(face.id, |data, index| {
-                FontFile::from_bytes(
-                    data,
-                    FontSettings {
-                        collection_index: index,
-                        ..FontSettings::default()
-                    },
-                )
-                .ok()
-            })??;
-            self.loaded.push(font);
-            self.data.push((face.id, None));
+            let font = database
+                .with_face_data(face.id, |data, index| TtfFace::new(data, index).ok())??;
+            let family = database
+                .face(face.id)
+                .and_then(|info| info.families.first())
+                .map_or_else(String::new, |(name, _)| name.clone());
+            self.loaded.push((font, family));
             let index = self.loaded.len() - 1;
             face.loaded = Some(index);
             return Some(index);
@@ -204,24 +190,17 @@ impl Fallback {
 }
 
 /// The characters of face `id` as sorted ranges, or `None` if it cannot be read or has no
-/// outlines `fontdue` can draw (color bitmap fonts).
+/// outlines `TtfFace` can draw (color bitmap fonts).
 fn read_ranges(database: &fontdb::Database, id: fontdb::ID) -> Option<Vec<(u32, u32)>> {
     database.with_face_data(id, |data, index| {
-        let face = ttf_parser::Face::parse(data, index).ok()?;
-        let tables = face.tables();
-        if tables.glyf.is_none() && tables.cff.is_none() && tables.cff2.is_none() {
-            return None;
-        }
-        let mut codes = Vec::new();
-        for subtable in tables.cmap?.subtables {
-            if subtable.is_unicode() {
-                subtable.codepoints(|code| {
-                    if subtable.glyph_index(code).is_some_and(|glyph| glyph.0 != 0) {
-                        codes.push(code);
-                    }
-                });
-            }
-        }
+        let font = FontRef::from_index(data, index).ok()?;
+        font.outline_glyphs().format()?;
+        let codes = font
+            .charmap()
+            .mappings()
+            .filter(|&(_, glyph)| glyph.to_u32() != 0)
+            .map(|(code, _)| code)
+            .collect();
         Some(ranges(codes))
     })?
 }

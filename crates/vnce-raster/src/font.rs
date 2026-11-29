@@ -18,7 +18,7 @@ use crate::color::Rgba;
 
 mod bdf;
 #[cfg(feature = "ttf")]
-mod ttf;
+pub mod ttf;
 
 /// A fixed-width bitmap font: every glyph takes one cell, or two for wide glyphs.
 ///
@@ -173,7 +173,7 @@ impl Font {
     ///
     /// # Errors
     ///
-    /// Returns [`FontError`] when the data is not a font `fontdue` can read.
+    /// Returns [`FontError`] when the data is not a TrueType / OpenType font.
     #[cfg(feature = "ttf")]
     pub fn from_ttf(bytes: &[u8], px: f32) -> Result<Self, FontError> {
         ttf::rasterize(bytes, px)
