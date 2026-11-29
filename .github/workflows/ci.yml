@@ -114,6 +114,17 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev
       - run: cargo check --locked --workspace --all-features --all-targets
 
+  # The public API against the last release on crates.io (docs/STABILITY.md): a breaking
+  # change needs a new major version.
+  semver:
+    name: SemVer (cargo-semver-checks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install ALSA and udev
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev
+      - uses: obi1kenobi/cargo-semver-checks-action@v2
+
   deny:
     name: Licenses, advisories and duplicates (cargo-deny)
     runs-on: ubuntu-latest
