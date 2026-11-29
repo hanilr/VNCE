@@ -106,6 +106,11 @@ Speed (a 720p frame on the development machine):
   sequences are assembled from a digit table without the formatting machinery, and a jump
   forward on the same row is sent as `CSI n C`. A full-screen truecolor frame of 200 × 60
   cells is written in about 0.9 ms; `cargo run --release --example perf` measures it.
+- Measurements (Phase 21): `perf` also measures the game toolkit and the widgets, sound
+  with `--features audio` and the GPU with `--features gpu`; the window renderer has an
+  ignored test, `cargo test -p vnce-window --release -- --ignored --nocapture perf`.
+  Optimizations are compared with the build before them, run interleaved, because the
+  speed of a laptop changes over a day.
 
 ### Pixel modes
 
@@ -362,8 +367,8 @@ an `FpsOverlay` for debugging.
 19. **Phase 19:** Game toolkit: paths, particles, easing, math and more widgets — see [`plans/2026-11-25-phase-19-game-toolkit.md`](plans/2026-11-25-phase-19-game-toolkit.md).
 20. **Phase 20:** Gamepads and a more complete window — see
    [`plans/2026-11-25-phase-20-gamepads-and-window.md`](plans/2026-11-25-phase-20-gamepads-and-window.md).
-21. **Phase 21 (planned):** Optimization: the GPU, the window, the toolkit, widgets and
-   audio measured and made faster — see
+21. **Phase 21:** Optimization: the GPU, the window, the toolkit, widgets and audio
+   measured and made faster — see
    [`plans/2026-11-27-phase-21-optimization.md`](plans/2026-11-27-phase-21-optimization.md).
    (The earlier Phase 21 plan, documentation and publishing, moved to Phase 28 — see
    [`plans/2026-11-25-phase-21-docs-and-publishing.md`](plans/2026-11-25-phase-21-docs-and-publishing.md).)

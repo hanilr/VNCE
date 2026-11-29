@@ -1,7 +1,7 @@
 # Plan: Phase 21 — Optimization
 
 **Date:** 2026-11-27
-**Status:** Approved on 2026-11-29, in progress (the user asked on 2026-11-27 to make
+**Status:** Done on 2026-11-29 (approved the same day; the user asked on 2026-11-27 to make
 Phase 21 an optimization phase; the earlier Phase 21 plan, documentation and publishing,
 moved to [Phase 28](2026-11-27-phase-28-docs-and-tutorial.md)). The user approved the
 whole phase at once, including the choice of targets from the measurements below.
@@ -97,6 +97,9 @@ New `perf` scenarios, ms per frame (audio: ms per second of sound):
 | GPU shader + immediate readback, 400 × 240 / 1920 × 1080 | 0.13 / 1.01 |
 | GPU shader + pipelined readback, 400 × 240 / 1920 × 1080 | 0.09 / 0.61 |
 | 2000 meshes 400 × 240: build the draws / render + readback | 0.10 / 0.71 |
+
+OGG decoding (planned in "What it covers") is not measured: the repository has no OGG file
+and nothing in it encodes one; WAV decoding is measured instead.
 
 Window renderer (200 × 60 cells, 16 px font), `build` = time in
 `Renderer::render`, `frame` = with the wait for the GPU:
@@ -248,3 +251,56 @@ before the change, so both builds measure it).
 | --- | ---: | ---: | ---: |
 | Paragraph, 140 KB log of 2000 lines | 6.92 ms | 0.383 ms | 18 × |
 | Paragraph, 12 KB of wrapped text (63 rows, 58 shown) | 0.847 ms | 0.765 ms | 1.1 × |
+
+### 6. Not changed after a try: A*, particles, Sixel
+
+- **A\*:** an open list of `(estimate, cost, x * height + y)` instead of a pair of
+  coordinates (the same order, so the same paths) gave 1.694 → 1.690 ms over five
+  interleaved runs: no gain, dropped. A search expands a cell in about 35 ns; a larger
+  gain would need another way to break ties between equally good cells, which changes
+  which of several shortest paths is found, so it was not done.
+- **Particles:** about 41 ns per particle to draw, most of it blending the small squares;
+  nothing found that keeps the pixels the same and is clearly faster.
+- **Sixel:** the band encoding already runs on several threads; the parts on one thread
+  are the histogram and the Floyd–Steinberg dithering, whose result depends on the order
+  of the pixels, so splitting them would change the picture.
+
+## Regression check (step 4)
+
+The commit before the phase (`49bc0fa`) and the end of the phase, run interleaved:
+
+- **Phase 12 and 15 scenarios:** the old `perf` example built against the new engine,
+  against the old build: terminal and image numbers the same, Kitty with a moving sprite
+  2.16 → 2.04 ms. The canvas scenarios were 2 to 3 % slower in the new build in two
+  orders of running; the new build with the old `vnce-raster` sources gave the same
+  numbers as the new one (within 1 %), so the difference is not in the changed code
+  (the drawing code did not change) but in how the two builds are laid out and run.
+- **Showcase benches**, ms per frame, old → new (two interleaved runs each):
+
+| Display method | Relay | Isle | Glide GPU | Glide CPU |
+| --- | ---: | ---: | ---: | ---: |
+| Half blocks | 1.00 → 1.00 | 0.95 → 0.95 | 2.90 → 2.90 | 3.33 → 3.23 |
+| Sextants | 2.50 → 2.50 | 2.20 → 2.20 | 4.65 → 4.75 | 4.92 → 4.97 |
+| Braille | 2.70 → 2.65 | 2.40 → 2.40 | 4.85 → 4.95 | 5.50 → 5.43 |
+| Kitty | 7.75 → 6.40 | 9.90 → 8.50 | 28.70 → 28.25 | 32.15 → 31.38 |
+| Sixel | 15.10 → 14.95 | 16.90 → 17.00 | 29.20 → 30.25 | 35.78 → 36.35 |
+
+(Glide CPU: two runs with the new build first.) Nothing became slower beyond the
+run-to-run variation; Kitty is 1.16 to 1.21 × faster in Relay and Isle. Glide's Kitty
+frames gain little: most of a frame there is its own world picture and the PNG
+compression of a picture that changes everywhere.
+
+## Summary
+
+| Part | Scenario | Before | After |
+| --- | --- | ---: | ---: |
+| Kitty / iTerm2 | Full-screen showcase frame, Kitty PNG | 11.8 ms | 9.0 ms |
+| Kitty | Relay `--bench` per frame | 7.30 ms | 6.21 ms |
+| Window | A full screen of text, build | 0.583 ms | 0.449 ms |
+| GPU | 2000 draws of one mesh | 0.835 ms | 0.551 ms |
+| Audio | 32 voices, per second of sound | 5.07 ms | 3.75 ms |
+| Widgets | Paragraph, 2000-line log | 6.92 ms | 0.383 ms |
+
+No dependency was added and the public API did not change. Checks: `cargo build`,
+`cargo test`, `cargo clippy` (also with `--no-default-features`, and `vnce-window`
+without `gamepad`) and `cargo fmt --check`.

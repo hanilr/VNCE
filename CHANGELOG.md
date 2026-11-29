@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Faster Kitty and iTerm2 images (Phase 21): pixels become bytes and base64 without a
+  push per byte, and Kitty encodes each chunk straight into the output. A full-screen
+  showcase frame with Kitty: 11.8 → 9.0 ms; Relay with Kitty: 7.3 → 6.2 ms per frame.
+  The output is byte for byte the same.
+- The window looks glyphs up without a new `String` per cell: a full screen of text
+  0.58 → 0.45 ms per frame.
+- `MeshRenderer` binds a mesh's buffers only when the next draw uses another mesh:
+  2000 draws of one mesh 0.84 → 0.55 ms.
+- `Mixer::render` mixes voice by voice in blocks of 256 frames, with the same samples:
+  32 voices 5.1 → 3.7 ms per second of sound.
+- `Paragraph` wraps only the rows it draws: a 2000-line log 6.9 → 0.38 ms per frame
+  (`Paragraph::line_count` still counts every row).
+- The `perf` example measures the game toolkit, widgets, sound (`audio`) and the GPU
+  (`gpu`); `vnce-window` has an ignored measurement test of its renderer.
+
 ## [0.3.0] - 2026-11-26
 
 ### Added
