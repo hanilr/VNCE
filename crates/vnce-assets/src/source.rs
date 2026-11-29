@@ -10,6 +10,9 @@ use crate::error::Reason;
 use crate::name;
 use crate::pack::Pack;
 
+/// When a file was last changed, and its size.
+pub(crate) type Stamp = (SystemTime, u64);
+
 /// The files of an asset store.
 #[derive(Debug)]
 pub(crate) enum Source {
@@ -40,9 +43,13 @@ impl Source {
     }
 
     /// When a file was last changed, for sources that can change while the game runs.
-    pub(crate) fn modified(&self, file: &str) -> Option<SystemTime> {
+    /// Its size comes with the time, for file systems that keep times coarsely.
+    pub(crate) fn stamp(&self, file: &str) -> Option<Stamp> {
         match self {
-            Self::Folder(root) => fs::metadata(path_of(root, file)).ok()?.modified().ok(),
+            Self::Folder(root) => {
+                let metadata = fs::metadata(path_of(root, file)).ok()?;
+                Some((metadata.modified().ok()?, metadata.len()))
+            }
             Self::Pack(_) => None,
         }
     }

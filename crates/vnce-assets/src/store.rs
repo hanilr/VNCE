@@ -6,14 +6,14 @@ use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::SystemTime;
+use std::time::{Duration, Instant};
 
 use vnce_raster::{Canvas, ImageError};
 
 use crate::error::{AssetError, Reason};
 use crate::name;
 use crate::pack::Pack;
-use crate::source::{self, Source};
+use crate::source::{self, Source, Stamp};
 
 /// Pictures, sounds and text by name, loaded once and shared.
 ///
@@ -30,6 +30,13 @@ use crate::source::{self, Source};
 /// let level = assets.text("levels/1")?; // assets/levels/1.txt
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+///
+/// # Hot reload
+///
+/// With assets in a folder, [`reload_changed`](Assets::reload_changed) (called once a frame)
+/// loads again the files changed on disk, so pictures, sounds and levels can be tuned
+/// while the game runs. It is on by default in debug builds. Handles given out before
+/// keep the old asset: ask the store again for the names it reports.
 pub struct Assets {
     source: Source,
     images: Cache<Arc<Canvas>>,
@@ -37,19 +44,60 @@ pub struct Assets {
     sounds: Cache<vnce_audio::Sound>,
     texts: Cache<Arc<str>>,
     bytes: Cache<Arc<[u8]>>,
+    hot_reload: bool,
+    reload_interval: Duration,
+    last_check: Option<Instant>,
+}
+
+/// How often [`Assets::reload_changed`] looks at the files by default.
+const RELOAD_INTERVAL: Duration = Duration::from_millis(250);
+
+/// What [`Assets::reload_changed`] did: the assets loaded again, and the ones whose new
+/// files could not be loaded (they keep their old value).
+#[derive(Debug, Default)]
+pub struct Reloaded {
+    changed: Vec<String>,
+    errors: Vec<AssetError>,
+}
+
+impl Reloaded {
+    /// The names of the assets loaded again, as they were asked for.
+    #[must_use]
+    pub fn changed(&self) -> &[String] {
+        &self.changed
+    }
+
+    /// Whether the asset asked for as `name` was loaded again.
+    #[must_use]
+    pub fn contains(&self, name: &str) -> bool {
+        self.changed.iter().any(|changed| changed == name)
+    }
+
+    /// The assets whose changed files could not be loaded, for example while they are
+    /// still being written; they are tried again when they change again.
+    #[must_use]
+    pub fn errors(&self) -> &[AssetError] {
+        &self.errors
+    }
+
+    /// Whether nothing changed.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.changed.is_empty() && self.errors.is_empty()
+    }
 }
 
 /// Loaded assets of one kind by the name they were asked for.
 type Cache<T> = HashMap<String, Loaded<T>>;
 
 /// A loaded asset and the file it came from.
-#[allow(dead_code)] // `file` and `modified` are read by hot reload.
+// `file` and `stamp` are read by hot reload.
 struct Loaded<T> {
     value: T,
     /// The file name in the source.
     file: String,
-    /// When the file was last changed, when it was loaded.
-    modified: Option<SystemTime>,
+    /// When the file was last changed and its size, when it was loaded.
+    stamp: Option<Stamp>,
 }
 
 /// A kind of asset: how its files are named and decoded.
@@ -119,6 +167,9 @@ impl Assets {
             sounds: HashMap::new(),
             texts: HashMap::new(),
             bytes: HashMap::new(),
+            hot_reload: cfg!(debug_assertions),
+            reload_interval: RELOAD_INTERVAL,
+            last_check: None,
         }
     }
 
@@ -285,6 +336,63 @@ impl Assets {
         self.bytes.clear();
     }
 
+    /// Turns hot reload on or off (on by default in debug builds, off in release builds).
+    /// It only works with assets in a folder.
+    pub fn set_hot_reload(&mut self, on: bool) {
+        self.hot_reload = on;
+    }
+
+    /// Whether hot reload is on.
+    #[must_use]
+    pub fn hot_reload(&self) -> bool {
+        self.hot_reload
+    }
+
+    /// How often [`reload_changed`](Assets::reload_changed) looks at the files (250 ms by
+    /// default); calls in between return at once.
+    pub fn set_reload_interval(&mut self, interval: Duration) {
+        self.reload_interval = interval;
+    }
+
+    /// Loads again the assets whose files changed since they were loaded, when hot reload
+    /// is on; call it once a frame. A file that cannot be loaded (half written, or broken)
+    /// leaves the old asset in place and is reported in [`Reloaded::errors`].
+    ///
+    /// ```no_run
+    /// # let mut assets = vnce_assets::Assets::folder("assets")?;
+    /// # let mut hero = assets.image("hero")?;
+    /// let reloaded = assets.reload_changed();
+    /// if reloaded.contains("hero") {
+    ///     hero = assets.image("hero")?;
+    /// }
+    /// for error in reloaded.errors() {
+    ///     eprintln!("{error}");
+    /// }
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn reload_changed(&mut self) -> Reloaded {
+        let mut reloaded = Reloaded::default();
+        if !self.hot_reload || !matches!(self.source, Source::Folder(_)) {
+            return reloaded;
+        }
+        let now = Instant::now();
+        if self
+            .last_check
+            .is_some_and(|last| now.duration_since(last) < self.reload_interval)
+        {
+            return reloaded;
+        }
+        self.last_check = Some(now);
+        reload(&self.source, &mut self.images, &mut reloaded);
+        #[cfg(feature = "audio")]
+        reload(&self.source, &mut self.sounds, &mut reloaded);
+        reload(&self.source, &mut self.texts, &mut reloaded);
+        reload(&self.source, &mut self.bytes, &mut reloaded);
+        reloaded.changed.sort();
+        reloaded.errors.sort_by(|a, b| a.name().cmp(b.name()));
+        reloaded
+    }
+
     /// The number of assets loaded.
     #[must_use]
     pub fn loaded(&self) -> usize {
@@ -318,18 +426,39 @@ fn load<T: Kind>(source: &Source, cache: &mut Cache<T>, name: &str) -> Result<T,
         let extensions = T::EXTENSIONS.to_vec();
         return Err(AssetError::new(name, None, Reason::NotFound { extensions }));
     };
-    // The time is taken before reading, so a change during the read is seen later.
-    let modified = source.modified(&file);
+    // The time and size are taken before reading, so a change during the read is seen
+    // later.
+    let stamp = source.stamp(&file);
     let value = read::<T>(source, name, &file)?;
     cache.insert(
         name.to_owned(),
         Loaded {
             value: value.clone(),
             file,
-            modified,
+            stamp,
         },
     );
     Ok(value)
+}
+
+/// Loads again the assets of `cache` whose files changed.
+fn reload<T: Kind>(source: &Source, cache: &mut Cache<T>, reloaded: &mut Reloaded) {
+    for (name, loaded) in cache.iter_mut() {
+        let stamp = source.stamp(&loaded.file);
+        if stamp == loaded.stamp {
+            continue;
+        }
+        // Kept even if loading fails, so a broken file is tried again only once it
+        // changes again.
+        loaded.stamp = stamp;
+        match read::<T>(source, name, &loaded.file) {
+            Ok(value) => {
+                loaded.value = value;
+                reloaded.changed.push(name.clone());
+            }
+            Err(error) => reloaded.errors.push(error),
+        }
+    }
 }
 
 /// Reads and decodes the file `file` of the asset `name`.

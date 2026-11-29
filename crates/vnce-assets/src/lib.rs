@@ -11,6 +11,8 @@
 //!   ([`embed!`] with [`build::embed_folder`] in a build script). [`Assets::discover`]
 //!   takes a folder while the game is developed and a pack next to it when it is shipped,
 //!   without changing the game's code.
+//! - Hot reload: [`Assets::reload_changed`] loads again the files changed in the folder
+//!   while the game runs (on by default in debug builds), and says which ([`Reloaded`]).
 //!
 //! Pictures are PNG (feature `png`, on by default) or QOI; sounds are WAV, or OGG Vorbis
 //! with the `ogg` feature; text is UTF-8.
@@ -26,7 +28,7 @@ mod store;
 
 pub use error::{AssetError, Reason};
 pub use pack::PackWriter;
-pub use store::Assets;
+pub use store::{Assets, Reloaded};
 
 /// Opens the pack a build script wrote with [`build::embed_folder`]: the assets are in the
 /// binary, so the game ships as one file. `embed!()` reads `vnce-assets.pack`,
