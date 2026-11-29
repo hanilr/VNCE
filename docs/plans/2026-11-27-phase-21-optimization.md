@@ -198,3 +198,20 @@ Tried and dropped: turning picture rows into bytes in room made up front (as for
 made the full-change picture slower here (1.38 → 1.52 ms): `extend` with four bytes per
 pixel already writes in one pass, and the room has to be zeroed first. The picture
 scenarios stay bound by memory: comparing the rows with the last upload and copying them.
+
+### 3. Mesh rendering on the GPU
+
+`MeshRenderer::render` binds the vertex and index buffers only when a draw uses another
+mesh than the draw before it, so many draws of the same mesh (instances of a model,
+scenery) record far fewer commands. The draws and their order are unchanged; the GPU
+tests of `vnce-gpu` and the GPU tests of the showcases pass.
+
+| Scenario (`perf --features gpu`, 400 × 240, same cube) | Before | After | Speed-up |
+| --- | ---: | ---: | ---: |
+| 500 meshes: render + readback | 0.367 ms | 0.287 ms | 1.28 × |
+| 2000 meshes: render + readback | 0.835 ms | 0.551 ms | 1.52 × |
+
+Tried and dropped: keeping the bytes of the transforms between renders instead of a new
+buffer every frame (no difference outside the noise, 0.860 → 0.856 ms for 2000 meshes).
+The readback's conversion of rows into pixels was left as it is: the readback of a full
+HD picture (about 1 ms, 0.6 ms pipelined) is mostly the copy and the wait for the GPU.

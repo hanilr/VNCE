@@ -560,6 +560,8 @@ impl MeshRenderer {
             });
             if let Some((_, bind_group, _)) = &self.uniforms {
                 pass.set_pipeline(&self.pipeline);
+                // Draws of the same mesh in a row keep its buffers bound.
+                let mut bound: Option<&Mesh> = None;
                 for (index, draw) in draws.iter().enumerate() {
                     if draw.mesh.index_count == 0 {
                         continue;
@@ -569,8 +571,14 @@ impl MeshRenderer {
                         .and_then(|index| index.checked_mul(self.stride))
                         .expect("too many draws in one call");
                     pass.set_bind_group(0, bind_group, &[offset]);
-                    pass.set_vertex_buffer(0, draw.mesh.vertices.slice(..));
-                    pass.set_index_buffer(draw.mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
+                    if !bound.is_some_and(|mesh| std::ptr::eq(mesh, draw.mesh)) {
+                        pass.set_vertex_buffer(0, draw.mesh.vertices.slice(..));
+                        pass.set_index_buffer(
+                            draw.mesh.indices.slice(..),
+                            wgpu::IndexFormat::Uint32,
+                        );
+                        bound = Some(draw.mesh);
+                    }
                     pass.draw_indexed(0..draw.mesh.index_count, 0, 0..1);
                 }
             }
