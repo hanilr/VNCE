@@ -22,6 +22,8 @@ foot and most Linux terminals work; the engine picks the best way to draw pixels
 8. [Performance tips](08-performance.md): display methods, frame rates and release builds.
 9. [The GPU](09-gpu.md): render targets, full-screen shaders, your own `wgpu` passes,
    reading pictures back.
+10. [3D](10-3d.md): vectors, matrices and cameras, meshes, light, fog, and 3D without a
+    GPU.
 
 ## Setting up
 
