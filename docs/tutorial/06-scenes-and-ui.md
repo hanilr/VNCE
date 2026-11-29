@@ -209,12 +209,17 @@ assert_eq!(cursor.map(|p| p.x), Some(6));
 
 Pixel text on a canvas (`Font::builtin`) covers Latin, Greek and Cyrillic; for other
 scripts load a BDF font with `Font::from_bdf`, or a TrueType font with `Font::from_ttf`
-(feature `ttf`). The `scripts` example shows a line in many scripts and a text field.
+(feature `ttf`). The `scripts` example shows a line in many scripts and a text field;
+chapter 13 tells more.
 
 With the mouse (`config.terminal.mouse_capture = true`), the widgets tell what is under a
 cell: `List::item_at`, `Table::row_at`, `Tabs::tab_at`, `Slider::value_at` and
 `Button::contains` take the area the widget was drawn in and
-`ctx.input().mouse_position()`. The `ui` example shows every widget, with the mouse. Text drawn after an image appears over it in
+`ctx.input().mouse_position()`. Give the row or tab under the mouse to `ListState::hover`
+or `Tabs::hover` and set a `hover_style`, and move a selection with the wheel
+(`ListState::scroll_selection(ctx.input().scroll().1, len)`). The `ui` example shows
+every widget, with the mouse (hover, the wheel, dragging, double clicks and cursor
+shapes). Text drawn after an image appears over it in
 cell modes; with graphics protocols, images cover text, so put menus beside or over a
 plain background there.
 

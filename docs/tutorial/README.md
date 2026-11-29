@@ -1,8 +1,11 @@
 # Tutorial
 
 This tutorial builds up a small game step by step, from an empty screen to sprites,
-scrolling worlds, menus and sound. Every chapter is short and every code block compiles:
-the blocks are tested together with the engine (`cargo test --doc -p vnce`).
+scrolling worlds, menus and sound (chapters 1–8), then goes further: the GPU, 3D, a game
+in its own window, gamepads and text in every language (chapters 9–13). Every chapter
+is short and every code block compiles: the blocks are tested together with the engine
+(`cargo test --doc -p vnce --all-features`; blocks that open a window or need a GPU are
+compiled but not run).
 
 You need Rust (1.87 or newer) and a terminal. Windows Terminal, WezTerm, Kitty, iTerm2,
 foot and most Linux terminals work; the engine picks the best way to draw pixels in each.
@@ -15,7 +18,7 @@ foot and most Linux terminals work; the engine picks the best way to draw pixels
 4. [Sprites and animation](04-sprites-and-animation.md): art in code, sprite sheets,
    animators, tweens, particles.
 5. [Tile maps, camera and collision](05-tilemaps-camera-collision.md): worlds bigger than
-   the screen, walls, many objects, random levels, path finding.
+   the screen, walls, many objects, random levels, path finding, isometric worlds.
 6. [Scenes, UI and saving](06-scenes-and-ui.md): title, pause and settings screens,
    widgets, text fields, the mouse, save files.
 7. [Sound](07-sound.md): effects and music generated in code.

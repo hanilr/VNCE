@@ -178,4 +178,62 @@ let path = Pathfinder::new(9, 4)
 assert_eq!(path.cost, 12); // straight through the mud: cheaper than around it here
 ```
 
+## Isometric worlds
+
+An isometric view draws the same grid as diamonds seen from above at an angle, the look
+of many strategy and city games. A tile `(x, y)` lands half a tile width right and half a
+tile height down for every step in `x`, and the same left and down for every step in `y`;
+heights lift it up. Draw back to front (by `x + y`, lowest first), so nearer tiles cover
+farther ones. Going back from a screen point to a tile is the same formula solved for
+`x` and `y`:
+
+```rust
+use vnce::vnce_raster::{Canvas, Rgba};
+
+const TILE_WIDTH: f32 = 24.0;
+const TILE_HEIGHT: f32 = 12.0;
+const LEVEL_HEIGHT: f32 = 6.0;
+
+/// The screen point of the tile corner `(x, y)` at height `level`.
+fn to_screen(x: f32, y: f32, level: f32, origin: (f32, f32)) -> (f32, f32) {
+    (
+        origin.0 + (x - y) * TILE_WIDTH / 2.0,
+        origin.1 + (x + y) * TILE_HEIGHT / 2.0 - level * LEVEL_HEIGHT,
+    )
+}
+
+/// The tile position under a screen point, at height `level`.
+fn to_tile(sx: f32, sy: f32, level: f32, origin: (f32, f32)) -> (f32, f32) {
+    let a = (sx - origin.0) / (TILE_WIDTH / 2.0);
+    let b = (sy - origin.1 + level * LEVEL_HEIGHT) / (TILE_HEIGHT / 2.0);
+    ((a + b) / 2.0, (b - a) / 2.0)
+}
+
+let origin = (96.0, 20.0);
+let heights = [[0, 0, 1], [0, 1, 2], [0, 0, 1]];
+let mut canvas = Canvas::new(192, 96);
+// Back to front: tiles with a smaller x + y first.
+let mut tiles: Vec<(usize, usize)> = (0..3).flat_map(|y| (0..3).map(move |x| (x, y))).collect();
+tiles.sort_by_key(|&(x, y)| x + y);
+for (x, y) in tiles {
+    let level = heights[y][x] as f32;
+    let corner = |dx: f32, dy: f32| to_screen(x as f32 + dx, y as f32 + dy, level, origin);
+    let (top, right, bottom, left) = (corner(0.0, 0.0), corner(1.0, 0.0), corner(1.0, 1.0), corner(0.0, 1.0));
+    let grass = Rgba::rgb(90, 160 + 30 * heights[y][x] as u8, 80);
+    canvas.fill_triangle(top, right, bottom, grass);
+    canvas.fill_triangle(top, bottom, left, grass);
+}
+
+// Picking: the middle of tile (2, 1), which is 2 levels high, maps back to it.
+let (sx, sy) = to_screen(2.5, 1.5, 2.0, origin);
+let (tx, ty) = to_tile(sx, sy, 2.0, origin);
+assert_eq!((tx as usize, ty as usize), (2, 1));
+```
+
+With heights, a screen point can hit several tiles: try the levels from the highest down
+and keep the first tile whose height matches. Use `ctx.mouse_in` (chapter 2) to get the
+screen point in the picture's pixels. The `isle` showcase goes further: the camera turns
+around the island, the terrain is drawn once per direction and reused, cliff sides are
+shaded by the sun, and props cast shadows (`cargo run --release --example isle`).
+
 Next: [Scenes, UI and saving](06-scenes-and-ui.md).
