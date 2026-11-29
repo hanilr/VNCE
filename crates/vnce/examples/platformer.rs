@@ -26,17 +26,15 @@
 
 use std::time::Duration;
 
-use vnce::vnce_core::{Color, Rect, Style};
-use vnce::vnce_game::{
+use vnce::core::{Color, Rect, Style};
+use vnce::game::{
     Aabb, ActionMap, Animation, Animator, Binding, Camera, Playback, Scene, SceneStack,
     SpriteSheet, TileMap, Tileset, Timer, Transition, ease, move_and_collide,
 };
-use vnce::vnce_raster::{BlitOptions, Canvas, Rgba};
-use vnce::vnce_runtime::{Context, Game, RunConfig};
-use vnce::vnce_term::{
-    Event, Frame, GamepadAxis, GamepadButton, GraphicsMode, KeyCode, KeyEventKind,
-};
-use vnce::vnce_ui::{Alignment, Block, BorderType, Clear, Line, Paragraph, TouchControls, Widget};
+use vnce::raster::{BlitOptions, Canvas, Rgba};
+use vnce::runtime::{Context, Game, RunConfig};
+use vnce::term::{Event, Frame, GamepadAxis, GamepadButton, GraphicsMode, KeyCode, KeyEventKind};
+use vnce::ui::{Alignment, Block, BorderType, Clear, Line, Paragraph, TouchControls, Widget};
 
 /// Size of a tile in world pixels.
 const TILE: u32 = 8;
@@ -98,14 +96,14 @@ enum Sfx {
 #[cfg(feature = "audio")]
 struct Sounds {
     /// `None` without an audio device: the game stays silent.
-    audio: Option<vnce::vnce_audio::Audio>,
-    jump: vnce::vnce_audio::Sound,
+    audio: Option<vnce::audio::Audio>,
+    jump: vnce::audio::Sound,
     /// A few variations, so collecting many coins does not sound monotonous.
-    coins: Vec<vnce::vnce_audio::Sound>,
-    goal: vnce::vnce_audio::Sound,
-    blip: vnce::vnce_audio::Sound,
-    music: vnce::vnce_audio::Sound,
-    music_voice: std::cell::RefCell<Option<vnce::vnce_audio::Voice>>,
+    coins: Vec<vnce::audio::Sound>,
+    goal: vnce::audio::Sound,
+    blip: vnce::audio::Sound,
+    music: vnce::audio::Sound,
+    music_voice: std::cell::RefCell<Option<vnce::audio::Voice>>,
     next_coin: std::cell::Cell<usize>,
 }
 
@@ -114,7 +112,7 @@ impl Sounds {
     const MUSIC_VOLUME: f32 = 0.35;
 
     fn new() -> Self {
-        use vnce::vnce_audio::{Audio, Melody, Preset, Sound, Synth, Wave};
+        use vnce::audio::{Audio, Melody, Preset, Sound, Synth, Wave};
 
         let audio = Audio::new().ok();
         let rate = audio.as_ref().map_or(44_100, Audio::sample_rate);
@@ -179,7 +177,7 @@ impl Sounds {
 
     /// Starts (fading in) or stops (fading out) the music.
     fn music(&self, on: bool) {
-        use vnce::vnce_audio::PlayOptions;
+        use vnce::audio::PlayOptions;
 
         let Some(audio) = &self.audio else {
             return;
@@ -537,7 +535,7 @@ fn popup(frame: &mut Frame<'_>, title: &str, lines: Vec<Line<'_>>, accent: Color
                 .border_type(BorderType::Rounded)
                 .border_style(Style::new().fg(accent))
                 .title(Line::from(format!(" {title} ")).centered())
-                .padding(vnce::vnce_ui::Padding::vertical(1)),
+                .padding(vnce::ui::Padding::vertical(1)),
         )
         .render(area, buffer);
 }

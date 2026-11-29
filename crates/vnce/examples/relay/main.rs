@@ -52,15 +52,15 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
-use vnce::vnce_assets::{Assets, PackWriter};
+use vnce::assets::{Assets, PackWriter};
 
-use vnce::vnce_core::{Color, Rect, Style};
-use vnce::vnce_game::{ActionMap, Binding, SaveFile, SceneStack};
-use vnce::vnce_raster::{Canvas, Font, Rgba};
-use vnce::vnce_runtime::{Context, FpsLimit, RunConfig};
-use vnce::vnce_term::input::MouseButton;
-use vnce::vnce_term::{Frame, GamepadAxis, GamepadButton, GraphicsMode, KeyCode};
-use vnce::vnce_ui::{Alignment, Block, BorderType, Clear, Line, Padding, Paragraph, Widget};
+use vnce::core::{Color, Rect, Style};
+use vnce::game::{ActionMap, Binding, SaveFile, SceneStack};
+use vnce::raster::{Canvas, Font, Rgba};
+use vnce::runtime::{Context, FpsLimit, RunConfig};
+use vnce::term::input::MouseButton;
+use vnce::term::{Frame, GamepadAxis, GamepadButton, GraphicsMode, KeyCode};
+use vnce::ui::{Alignment, Block, BorderType, Clear, Line, Padding, Paragraph, Widget};
 
 use crate::audio::Sounds;
 use crate::visuals::Visuals;
@@ -463,9 +463,9 @@ pub(crate) fn format_time(tenths: u32) -> String {
 mod tests {
     use std::time::Duration;
 
-    use vnce::vnce_game::{SaveFile, SceneStack};
-    use vnce::vnce_runtime::{RunConfig, ScriptedDriver, run_with};
-    use vnce::vnce_term::{
+    use vnce::game::{SaveFile, SceneStack};
+    use vnce::runtime::{RunConfig, ScriptedDriver, run_with};
+    use vnce::term::{
         Capabilities, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, Terminal, TestBackend,
     };
 

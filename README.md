@@ -36,8 +36,8 @@ vnce = "0.6"
 ```
 
 ```rust,no_run
-use vnce::vnce_core::{Color, Style};
-use vnce::vnce_term::Terminal;
+use vnce::core::{Color, Style};
+use vnce::term::Terminal;
 
 fn main() -> std::io::Result<()> {
     let mut terminal = Terminal::enter()?;

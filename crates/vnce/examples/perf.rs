@@ -32,11 +32,9 @@ use std::hint::black_box;
 use std::io;
 use std::time::{Duration, Instant};
 
-use vnce::vnce_core::{Color, ColorDepth, Rect, Size, Style};
-use vnce::vnce_raster::{
-    BlendMode, BlitOptions, Canvas, PixelMode, RenderOptions, Rgba, ScaleQuality,
-};
-use vnce::vnce_term::{
+use vnce::core::{Color, ColorDepth, Rect, Size, Style};
+use vnce::raster::{BlendMode, BlitOptions, Canvas, PixelMode, RenderOptions, Rgba, ScaleQuality};
+use vnce::term::{
     Backend, Capabilities, GraphicsMode, GraphicsProtocol, Terminal, TerminalOptions,
 };
 
@@ -425,10 +423,10 @@ mod toolkit {
     use std::hint::black_box;
     use std::time::{Duration, Instant};
 
-    use vnce::vnce_game::{ActionMap, Emitter, Neighbors, Pathfinder, Rng, Spread, Tween};
-    use vnce::vnce_raster::{BlendMode, Canvas, Rgba};
-    use vnce::vnce_runtime::InputState;
-    use vnce::vnce_term::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+    use vnce::game::{ActionMap, Emitter, Neighbors, Pathfinder, Rng, Spread, Tween};
+    use vnce::raster::{BlendMode, Canvas, Rgba};
+    use vnce::runtime::InputState;
+    use vnce::term::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
     use super::report;
 
@@ -569,8 +567,8 @@ mod widgets {
     use std::hint::black_box;
     use std::time::Instant;
 
-    use vnce::vnce_core::{Buffer, Rect, Size};
-    use vnce::vnce_ui::{
+    use vnce::core::{Buffer, Rect, Size};
+    use vnce::ui::{
         Block, Borders, Constraint, List, ListState, Paragraph, StatefulWidget, Table, TableState,
         Widget,
     };
@@ -681,7 +679,7 @@ mod audio {
     use std::hint::black_box;
     use std::time::{Duration, Instant};
 
-    use vnce::vnce_audio::{MAX_VOICES, Mixer, PlayOptions, Preset, Sound, Synth};
+    use vnce::audio::{MAX_VOICES, Mixer, PlayOptions, Preset, Sound, Synth};
 
     use super::report;
 
@@ -740,11 +738,11 @@ mod audio {
 mod gpu {
     use std::time::{Duration, Instant};
 
-    use vnce::vnce_gpu::{
+    use vnce::gpu::{
         Gpu, GpuOptions, Mat4, Mesh, MeshDraw, MeshRenderer, MeshRendererOptions, Readback,
         RenderTarget, ShaderQuad, Vertex,
     };
-    use vnce::vnce_raster::{Canvas, Rgba};
+    use vnce::raster::{Canvas, Rgba};
 
     use super::report;
 

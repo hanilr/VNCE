@@ -4,8 +4,8 @@
 
 use std::f32::consts::{PI, TAU};
 
-use vnce::vnce_game::Emitter;
-use vnce::vnce_raster::{BlendMode, Canvas, Rgba};
+use vnce::game::Emitter;
+use vnce::raster::{BlendMode, Canvas, Rgba};
 
 use crate::flight::angle_between;
 use crate::math::{Camera3d, Vec3, sub};
@@ -106,7 +106,7 @@ pub fn compass(canvas: &mut Canvas, yaw: f32, marks: &[(f32, Rgba)]) {
     // The tape shows 120° of heading.
     let span = 2.0 * PI / 3.0;
     let x_of = |bearing: f32| left + width / 2.0 + angle_between(yaw, bearing) / span * width;
-    let font = vnce::vnce_raster::Font::builtin();
+    let font = vnce::raster::Font::builtin();
     for step in 0..24 {
         let bearing = step as f32 * TAU / 24.0;
         let x = x_of(bearing);
@@ -287,7 +287,7 @@ pub fn flash(canvas: &mut Canvas, strength: f32, color: Rgba) {
 mod tests {
     use super::*;
     use crate::math::direction;
-    use vnce::vnce_game::Particle;
+    use vnce::game::Particle;
 
     #[test]
     fn instruments_draw_inside_the_picture() {

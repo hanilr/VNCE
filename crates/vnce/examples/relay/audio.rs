@@ -27,7 +27,7 @@ mod real {
     use std::cell::RefCell;
     use std::time::Duration;
 
-    use vnce::vnce_audio::{Audio, Group, Melody, PlayOptions, Preset, Sound, Synth, Voice, Wave};
+    use vnce::audio::{Audio, Group, Melody, PlayOptions, Preset, Sound, Synth, Voice, Wave};
 
     use super::{PADS, Sfx};
 
@@ -68,7 +68,7 @@ mod real {
             let pads = ["C4", "D4", "E4", "G4", "A4", "C5", "D5", "E5"]
                 .iter()
                 .map(|name| {
-                    let frequency = vnce::vnce_audio::note(name).unwrap_or(440.0);
+                    let frequency = vnce::audio::note(name).unwrap_or(440.0);
                     bell.with_frequency(frequency).render(rate)
                 })
                 .collect();

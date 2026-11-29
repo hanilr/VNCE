@@ -40,7 +40,7 @@ choice in the save file, as chapter 6 shows.
 - Keep big canvases between frames and `clear` them instead of creating new ones.
 
 ```rust
-use vnce::vnce_raster::{Canvas, Rgba};
+use vnce::raster::{Canvas, Rgba};
 
 struct Renderer {
     view: Canvas,
@@ -70,8 +70,8 @@ offer a setting (`ctx.set_fps_limit`). Measure with `ctx.fps()` and `ctx.ups()`,
 them while developing:
 
 ```rust
-use vnce::vnce_core::{Buffer, Size};
-use vnce::vnce_ui::{FpsOverlay, Widget};
+use vnce::core::{Buffer, Size};
+use vnce::ui::{FpsOverlay, Widget};
 
 let mut buffer = Buffer::empty(Size::new(40, 10));
 let area = buffer.area();
@@ -80,7 +80,7 @@ FpsOverlay::new(59.8).ups(60.0).render(area, &mut buffer); // in `render`
 
 ## Heavy effects on the GPU
 
-With the `gpu` feature, `vnce::vnce_gpu` renders shaders and 3D meshes with `wgpu` (Vulkan,
+With the `gpu` feature, `vnce::gpu` renders shaders and 3D meshes with `wgpu` (Vulkan,
 Metal, DirectX 12 or OpenGL) into a canvas that is then shown like any other. See the
 `gpu_shader` and `gpu_cube` examples.
 

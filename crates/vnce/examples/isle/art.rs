@@ -1,8 +1,8 @@
 //! The pixel art of Isle, drawn as text: plants, rocks, the beacon, crystals, the player
 //! and the creatures. Each sprite stands on its bottom-center pixel.
 
-use vnce::vnce_game::SpriteSheet;
-use vnce::vnce_raster::{Canvas, Rgba};
+use vnce::game::SpriteSheet;
+use vnce::raster::{Canvas, Rgba};
 
 use crate::island::Prop;
 

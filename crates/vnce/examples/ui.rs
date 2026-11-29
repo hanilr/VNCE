@@ -30,12 +30,12 @@
 use std::collections::VecDeque;
 use std::time::Instant;
 
-use vnce::vnce_core::{Buffer, Color, Rect, Style};
-use vnce::vnce_raster::{Canvas, PixelMode, RenderOptions, Rgba};
-use vnce::vnce_runtime::{Context, Game, RunConfig};
-use vnce::vnce_term::input::MouseButton;
-use vnce::vnce_term::{CursorIcon, Event, Frame, KeyCode, KeyEventKind};
-use vnce::vnce_ui::{
+use vnce::core::{Buffer, Color, Rect, Style};
+use vnce::raster::{Canvas, PixelMode, RenderOptions, Rgba};
+use vnce::runtime::{Context, Game, RunConfig};
+use vnce::term::input::MouseButton;
+use vnce::term::{CursorIcon, Event, Frame, KeyCode, KeyEventKind};
+use vnce::ui::{
     Alignment, Block, BorderType, Button, Checkbox, Clear, Constraint, FpsOverlay, Gauge, Layout,
     Line, List, ListState, Padding, Paragraph, Slider, Span, StatefulWidget, Table, TableState,
     Tabs, TextInput, TextInputState, Widget,
@@ -298,7 +298,7 @@ impl Demo {
 impl Demo {
     /// Asks for the cursor shape that fits what the mouse points at (only when it
     /// changes).
-    fn set_cursor(&mut self, ctx: &Context, at: vnce::vnce_core::Position) {
+    fn set_cursor(&mut self, ctx: &Context, at: vnce::core::Position) {
         let areas = self.areas;
         let controls = self.page == 1 && !self.popup;
         let icon = if self.dragging_volume {
@@ -700,9 +700,9 @@ fn render_chart(area: Rect, buffer: &mut Buffer, t: f32, mode: PixelMode) {
 mod tests {
     use std::time::Duration;
 
-    use vnce::vnce_runtime::{RunConfig, ScriptedDriver, run_with};
-    use vnce::vnce_term::input::{MouseButton, MouseEvent, MouseEventKind};
-    use vnce::vnce_term::{
+    use vnce::runtime::{RunConfig, ScriptedDriver, run_with};
+    use vnce::term::input::{MouseButton, MouseEvent, MouseEventKind};
+    use vnce::term::{
         Capabilities, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, Terminal, TestBackend,
     };
 

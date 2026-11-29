@@ -7,7 +7,7 @@ terminal.
 ## The canvas
 
 ```rust
-use vnce::vnce_raster::{BlendMode, Canvas, Font, Rgba};
+use vnce::raster::{BlendMode, Canvas, Font, Rgba};
 
 let mut canvas = Canvas::filled(64, 36, Rgba::rgb(20, 18, 30)); // sky
 canvas.fill_rect(0, 28, 64, 8, Rgba::rgb(60, 140, 70)); // ground
@@ -37,10 +37,10 @@ the canvas. `set_clip` limits drawing to a rectangle. PNG files load with
 `frame.draw_image(area, &canvas)` scales the canvas to an area of cells:
 
 ```rust,no_run
-use vnce::vnce_core::Rect;
-use vnce::vnce_raster::{Canvas, Rgba};
-use vnce::vnce_runtime::{self, Context, Game, RunConfig};
-use vnce::vnce_term::Frame;
+use vnce::core::Rect;
+use vnce::raster::{Canvas, Rgba};
+use vnce::runtime::{self, Context, Game, RunConfig};
+use vnce::term::Frame;
 
 struct Picture {
     time: f32,
@@ -63,8 +63,8 @@ impl Game for Picture {
     }
 }
 
-fn main() -> Result<(), vnce_runtime::RunError> {
-    vnce_runtime::run(&mut Picture { time: 0.0 }, RunConfig::default())
+fn main() -> Result<(), runtime::RunError> {
+    runtime::run(&mut Picture { time: 0.0 }, RunConfig::default())
 }
 ```
 
@@ -87,8 +87,8 @@ variable `VNCE_GRAPHICS` (`kitty`, `sixel`, `iterm2`, `halfblock`, `quadrant`, â
 game can list and switch modes while it runs:
 
 ```rust
-use vnce::vnce_raster::PixelMode;
-use vnce::vnce_term::GraphicsMode;
+use vnce::raster::PixelMode;
+use vnce::term::GraphicsMode;
 
 let mode: GraphicsMode = "halfblock".parse().unwrap();
 assert_eq!(mode, GraphicsMode::Cells(PixelMode::HalfBlock));

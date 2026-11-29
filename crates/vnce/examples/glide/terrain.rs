@@ -4,8 +4,8 @@
 
 use std::collections::HashMap;
 
-use vnce::vnce_game::Rng;
-use vnce::vnce_raster::Rgba;
+use vnce::game::Rng;
+use vnce::raster::Rgba;
 
 use crate::math::{Camera3d, FAR, Mat4, Vec3, dot, flat_distance, sub};
 use crate::models::{PropKind, Tri, prop};

@@ -3,8 +3,8 @@
 
 use std::time::Duration;
 
-use vnce::vnce_game::{Aabb, TileMap, Tileset, ease};
-use vnce::vnce_raster::Rgba;
+use vnce::game::{Aabb, TileMap, Tileset, ease};
+use vnce::raster::Rgba;
 
 use crate::art;
 
@@ -16,7 +16,7 @@ const ROWS: u32 = 44;
 
 /// Tile ids (see `art::tileset`).
 pub mod tiles {
-    use vnce::vnce_game::TileId;
+    use vnce::game::TileId;
 
     pub const ROCK: TileId = 0;
     pub const WALL_FACE: TileId = 1;
@@ -349,7 +349,7 @@ impl Station {
     }
 }
 
-fn fill(map: &mut TileMap, rect: TileRect, tile: vnce::vnce_game::TileId) {
+fn fill(map: &mut TileMap, rect: TileRect, tile: vnce::game::TileId) {
     for row in rect.y..rect.y + rect.h {
         for column in rect.x..rect.x + rect.w {
             map.set(0, i64::from(column), i64::from(row), Some(tile));

@@ -9,7 +9,7 @@
 
 use std::time::Instant;
 
-use vnce::vnce_raster::{BlendMode, Canvas, Rgba};
+use vnce::raster::{BlendMode, Canvas, Rgba};
 
 use crate::math::{Camera3d, Mat4, NEAR, Vec3, dot, length, sub};
 use crate::models::{RingKind, Tri, craft, ring, shadow};
@@ -266,7 +266,7 @@ impl Renderer {
         view: &View,
         width: u32,
         height: u32,
-    ) -> Option<[vnce::vnce_term::ExternalImage; 2]> {
+    ) -> Option<[vnce::term::ExternalImage; 2]> {
         let start = Instant::now();
         self.forget_other_terrain(terrain);
         let budget = self.budget;
@@ -292,7 +292,7 @@ impl Renderer {
         _view: &View,
         _width: u32,
         _height: u32,
-    ) -> Option<[vnce::vnce_term::ExternalImage; 2]> {
+    ) -> Option<[vnce::term::ExternalImage; 2]> {
         None
     }
 
@@ -636,12 +636,12 @@ impl Projector {
 
 #[cfg(feature = "gpu")]
 mod gpu {
-    use vnce::vnce_gpu::{
+    use vnce::gpu::{
         Fog, Gpu, GpuOptions, Light, Mesh, MeshDraw, MeshRenderer, MeshRendererOptions, MeshScene,
         Readback, RenderTarget, ShaderQuad, Vertex,
     };
-    use vnce::vnce_raster::{Canvas, Rgba};
-    use vnce::vnce_term::ExternalImage;
+    use vnce::raster::{Canvas, Rgba};
+    use vnce::term::ExternalImage;
 
     use super::{Models, Stats, View, compose_sky};
     use crate::math::{Camera3d, Mat4};

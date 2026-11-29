@@ -8,56 +8,132 @@
 //! sprites, worlds, menus, sound, the GPU, 3D, a game in its own window, gamepads and
 //! text in every language. The front page (`docs/index.md`) lists the examples.
 //!
+//! ```no_run
+//! use vnce::prelude::*;
+//!
+//! struct Hello;
+//!
+//! impl Game for Hello {
+//!     fn update(&mut self, ctx: &mut Context) {
+//!         if ctx.input().was_pressed(KeyCode::Char('q')) {
+//!             ctx.quit();
+//!         }
+//!     }
+//!
+//!     fn render(&mut self, _ctx: &Context, frame: &mut Frame<'_>) {
+//!         let style = Style::new().fg(Color::rgb(255, 210, 110));
+//!         frame.buffer_mut().set_string(2, 1, "Hello! (q quits)", style);
+//!     }
+//! }
+//!
+//! fn main() -> Result<(), RunError> {
+//!     vnce::run(&mut Hello, RunConfig::default())
+//! }
+//! ```
+//!
+//! [`prelude`] has what almost every game uses; the modules below have everything, one
+//! per part of the engine ([`core`], [`term`], [`runtime`], [`raster`], [`ui`], [`game`],
+//! [`assets`], and with their features `gpu`, `audio` and `window`).
+//!
 //! This crate is part of the **Variation** ecosystem.
 //!
-//! The API is not stable yet.
+//! The API is stable: it follows Semantic Versioning from 1.0.0 on (see `docs/STABILITY.md`).
 
 /// Core types: geometry, colors, styles, cells and buffers.
-pub use vnce_core;
+#[doc(inline)]
+pub use vnce_core as core;
 
 /// Terminal output, double-buffered rendering and terminal backends.
-pub use vnce_term;
+#[doc(inline)]
+pub use vnce_term as term;
 
 /// The game loop: fixed-timestep updates, frame limiting, input state and the `Game` trait.
-pub use vnce_runtime;
+#[doc(inline)]
+pub use vnce_runtime as runtime;
 
 /// Pixel graphics: canvas, blending, drawing primitives and pixel-to-cell conversion.
-pub use vnce_raster;
+#[doc(inline)]
+pub use vnce_raster as raster;
 
 /// GPU rendering with `wgpu`: render targets read back into canvases, full-screen shaders
 /// and meshes. Requires the `gpu` feature.
 #[cfg(feature = "gpu")]
-pub use vnce_gpu;
+#[doc(inline)]
+pub use vnce_gpu as gpu;
 
 /// Widgets for games and graphics applications: layout, text, blocks, gauges, lists and an
 /// FPS overlay. Enabled by default (feature `ui`).
 #[cfg(feature = "ui")]
-pub use vnce_ui;
+#[doc(inline)]
+pub use vnce_ui as ui;
 
 /// Game building blocks: key bindings, collision, sprites and animation, tile maps,
 /// camera, scenes and timers. Enabled by default (feature `game`).
 #[cfg(feature = "game")]
-pub use vnce_game;
+#[doc(inline)]
+pub use vnce_game as game;
 
 /// Assets by name: pictures, sounds and text loaded once and shared, from a folder, a pack
 /// file or the binary, with hot reload. Enabled by default (feature `assets`).
 #[cfg(feature = "assets")]
-pub use vnce_assets;
+#[doc(inline)]
+pub use vnce_assets as assets;
 
 /// Sound: a mixer, WAV (and OGG with the `ogg` feature) decoding, sound effects and tunes
 /// generated in code, and playback on the default device. Requires the `audio` feature.
 #[cfg(feature = "audio")]
-pub use vnce_audio;
+#[doc(inline)]
+pub use vnce_audio as audio;
 
 /// A native window: the same games in their own window, cells and images drawn on the
 /// GPU. Requires the `window` feature.
 #[cfg(feature = "window")]
-pub use vnce_window;
+#[doc(inline)]
+pub use vnce_window as window;
+
+/// What almost every game uses, in one import: `use vnce::prelude::*;`.
+///
+/// The game loop ([`Game`](crate::runtime::Game), [`Context`](crate::runtime::Context),
+/// [`RunConfig`](crate::runtime::RunConfig), [`run`]), drawing
+/// ([`Frame`](crate::term::Frame), [`Style`](crate::core::Style),
+/// [`Color`](crate::core::Color), [`Canvas`](crate::raster::Canvas),
+/// [`Rgba`](crate::raster::Rgba)), input ([`KeyCode`](crate::term::KeyCode),
+/// [`Event`](crate::term::Event), [`MouseButton`](crate::term::MouseButton),
+/// [`GamepadButton`](crate::term::GamepadButton)) and, with their features, the most used
+/// widgets and game building blocks. Everything else is in the modules of the crate root.
+pub mod prelude {
+    pub use crate::core::{Color, Modifiers, Position, Rect, Size, Style};
+    pub use crate::raster::{BlendMode, Canvas, PixelMode, Rgba};
+    pub use crate::run;
+    pub use crate::runtime::{Context, FpsLimit, Game, InputState, RunConfig, RunError};
+    pub use crate::term::{
+        Event, Frame, GamepadAxis, GamepadButton, GraphicsMode, KeyCode, KeyEvent, KeyEventKind,
+        KeyModifiers, MouseButton, MouseEventKind,
+    };
+
+    #[cfg(feature = "game")]
+    pub use crate::game::{
+        Aabb, ActionMap, Animation, Animator, Camera, Rng, Scene, SceneStack, SpriteSheet, TileMap,
+        Tileset, Timer, Transition, Tween,
+    };
+
+    #[cfg(feature = "ui")]
+    pub use crate::ui::{
+        Alignment, Block, Borders, Constraint, Direction, Layout, Line, Paragraph, Span,
+        StatefulWidget, Text, Widget,
+    };
+
+    #[cfg(feature = "assets")]
+    pub use crate::assets::Assets;
+
+    #[cfg(feature = "audio")]
+    pub use crate::audio::{Audio, Sound, Synth};
+}
 
 /// Runs `game` until it quits: in a native window when the program was built with the
 /// `window` feature, otherwise (and with `--terminal` on the command line or
 /// `VNCE_TERMINAL=1`) in the terminal. The window is titled after the program; use
-/// [`vnce_window::run`] for more control.
+/// [`window::run`] for more control.
 ///
 /// # Errors
 ///
@@ -88,7 +164,7 @@ pub fn run<G: vnce_runtime::Game>(
 ///
 /// #[unsafe(no_mangle)]
 /// fn android_main(app: AndroidApp) {
-///     let _ = vnce::android::run(app, &mut MyGame::new(), vnce::vnce_runtime::RunConfig::default());
+///     let _ = vnce::android::run(app, &mut MyGame::new(), vnce::runtime::RunConfig::default());
 /// }
 /// ```
 #[cfg(all(target_os = "android", feature = "window"))]

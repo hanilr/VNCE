@@ -1,7 +1,7 @@
 //! Original art, drawn in code: tiles, sprites and light sprites.
 
-use vnce::vnce_game::{Rng, SpriteSheet, TileId, Tileset};
-use vnce::vnce_raster::{Canvas, Rgba};
+use vnce::game::{Rng, SpriteSheet, TileId, Tileset};
+use vnce::raster::{Canvas, Rgba};
 
 use crate::world::{TILE, tiles};
 

@@ -2,7 +2,7 @@
 //! canvas once per direction, with the player, the crystals, the beacon and the wisps put
 //! on a copy every frame.
 
-use vnce::vnce_raster::{BlendMode, BlitOptions, Canvas, Rgba};
+use vnce::raster::{BlendMode, BlitOptions, Canvas, Rgba};
 
 use crate::island::{Ground, Island, Prop, SIZE, index};
 

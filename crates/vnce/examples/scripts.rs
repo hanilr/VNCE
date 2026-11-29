@@ -13,12 +13,10 @@
 //! system, and the input method (for Chinese, Japanese, Korean, ...) opens at the field's
 //! cursor. Type into the field · `Esc`: quit.
 
-use vnce::vnce_core::{Color, Rect, Style};
-use vnce::vnce_runtime::{Context, Game, RunConfig, RunError};
-use vnce::vnce_term::{Event, Frame, KeyCode};
-use vnce::vnce_ui::{
-    Block, BorderType, Paragraph, StatefulWidget, TextInput, TextInputState, Widget,
-};
+use vnce::core::{Color, Rect, Style};
+use vnce::runtime::{Context, Game, RunConfig, RunError};
+use vnce::term::{Event, Frame, KeyCode};
+use vnce::ui::{Block, BorderType, Paragraph, StatefulWidget, TextInput, TextInputState, Widget};
 
 /// One line in each script, and emoji of every kind.
 const LINES: [(&str, &str); 16] = [
@@ -102,11 +100,11 @@ fn main() -> Result<(), RunError> {
 mod tests {
     use std::time::Duration;
 
-    use vnce::vnce_runtime::{RunConfig, ScriptedDriver, run_with};
-    use vnce::vnce_term::{
+    use vnce::runtime::{RunConfig, ScriptedDriver, run_with};
+    use vnce::term::{
         Capabilities, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, Terminal, TestBackend,
     };
-    use vnce::vnce_ui::TextInputState;
+    use vnce::ui::TextInputState;
 
     use super::Scripts;
 

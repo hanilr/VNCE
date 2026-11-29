@@ -7,7 +7,7 @@
 
 use std::f32::consts::FRAC_PI_2;
 
-use vnce::vnce_raster::{BlendMode, BlitOptions, Canvas, Rgba};
+use vnce::raster::{BlendMode, BlitOptions, Canvas, Rgba};
 
 use crate::art;
 use crate::island::{Dir, Ground, Island, MAX_LEVEL, Prop, SIZE, index};

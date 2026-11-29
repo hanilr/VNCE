@@ -58,9 +58,9 @@ cargo add vnce
 ```
 
 ```rust,ignore
-use vnce::vnce_core::Style;
-use vnce::vnce_runtime::{Context, Game, RunConfig};
-use vnce::vnce_term::Frame;
+use vnce::core::Style;
+use vnce::runtime::{Context, Game, RunConfig};
+use vnce::term::Frame;
 
 struct Hello;
 
@@ -72,7 +72,7 @@ impl Game for Hello {
     }
 }
 
-fn main() -> Result<(), vnce::vnce_runtime::RunError> {
+fn main() -> Result<(), vnce::runtime::RunError> {
     vnce::run(&mut Hello, RunConfig::default())
 }
 ```

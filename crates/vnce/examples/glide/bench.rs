@@ -6,11 +6,11 @@ use std::io;
 use std::rc::Rc;
 use std::time::Instant;
 
-use vnce::vnce_core::Size;
-use vnce::vnce_game::{SaveFile, SceneStack};
-use vnce::vnce_raster::PixelMode;
-use vnce::vnce_runtime::{Context, FpsLimit, Game, RunConfig, ScriptedDriver, run_with};
-use vnce::vnce_term::{
+use vnce::core::Size;
+use vnce::game::{SaveFile, SceneStack};
+use vnce::raster::PixelMode;
+use vnce::runtime::{Context, FpsLimit, Game, RunConfig, ScriptedDriver, run_with};
+use vnce::term::{
     Backend, Capabilities, Event, Frame, GraphicsMode, GraphicsProtocol, Terminal, TerminalOptions,
 };
 
@@ -78,7 +78,7 @@ impl Backend for Sink {
 /// prints the time per frame and the part of it spent drawing the world.
 #[cfg(feature = "window")]
 pub fn run_window(gpu: bool) {
-    use vnce::vnce_window::{WindowOptions, WindowSize};
+    use vnce::window::{WindowOptions, WindowSize};
 
     const FRAMES: u64 = 600;
     let shared = Shared::new(SaveFile::new(), gpu, false);
@@ -92,7 +92,7 @@ pub fn run_window(gpu: bool) {
         .with_vsync(false);
     let config = RunConfig::default().with_fps(FpsLimit::Unlimited);
     let start = Instant::now();
-    if let Err(error) = vnce::vnce_window::run(&mut game, config, &options) {
+    if let Err(error) = vnce::window::run(&mut game, config, &options) {
         println!("window: {error}");
         return;
     }

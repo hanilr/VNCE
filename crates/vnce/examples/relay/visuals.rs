@@ -1,7 +1,7 @@
 //! Pictures made on the GPU when there is one (feature `gpu`), and on the CPU otherwise:
 //! the nebula behind the observatory window and the title, and the reactor's 3D core.
 
-use vnce::vnce_raster::{Canvas, Rgba};
+use vnce::raster::{Canvas, Rgba};
 
 /// The two nebula pictures kept apart, so neither is resized every frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -348,11 +348,11 @@ fn nebula_color(t: f32) -> Rgba {
 
 #[cfg(feature = "gpu")]
 mod gpu {
-    use vnce::vnce_gpu::{
+    use vnce::gpu::{
         Gpu, GpuOptions, Light, Mat4, Mesh, MeshDraw, MeshRenderer, MeshRendererOptions, MeshScene,
         Readback, RenderTarget, ShaderQuad, Vertex, flat_shaded,
     };
-    use vnce::vnce_raster::{Canvas, Rgba};
+    use vnce::raster::{Canvas, Rgba};
 
     use super::Slot;
 

@@ -18,10 +18,10 @@ Overlay scenes (`is_overlay` returns `true`) are drawn over the scene below, whi
 visible but frozen: a pause menu over the game.
 
 ```rust,no_run
-use vnce::vnce_core::Style;
-use vnce::vnce_game::{Scene, SceneStack, Transition};
-use vnce::vnce_runtime::{self, Context, RunConfig};
-use vnce::vnce_term::{Frame, KeyCode};
+use vnce::core::Style;
+use vnce::game::{Scene, SceneStack, Transition};
+use vnce::runtime::{self, Context, RunConfig};
+use vnce::term::{Frame, KeyCode};
 
 /// Data shared by every scene.
 struct Shared {
@@ -95,9 +95,9 @@ impl Scene<Shared> for Pause {
     }
 }
 
-fn main() -> Result<(), vnce_runtime::RunError> {
+fn main() -> Result<(), runtime::RunError> {
     let mut game = SceneStack::new(Title, Shared { best: 0 });
-    vnce_runtime::run(&mut game, RunConfig::default())
+    runtime::run(&mut game, RunConfig::default())
 }
 ```
 
@@ -110,8 +110,8 @@ scene above it was popped) and `event` (raw events, as in chapter 2).
 area; `Layout` splits areas, and `Rect::centered` places a box in the middle.
 
 ```rust
-use vnce::vnce_core::{Buffer, Color, Rect, Size, Style};
-use vnce::vnce_ui::{Block, BorderType, Clear, Gauge, Line, List, ListState, StatefulWidget, Widget};
+use vnce::core::{Buffer, Color, Rect, Size, Style};
+use vnce::ui::{Block, BorderType, Clear, Gauge, Line, List, ListState, StatefulWidget, Widget};
 
 let mut buffer = Buffer::empty(Size::new(40, 12));
 let screen = buffer.area();
@@ -151,9 +151,9 @@ A name or a level code is typed into a `TextInput`. Its state keeps the text, th
 and the rules; hand it the key events and keep Enter and Esc for yourself:
 
 ```rust
-use vnce::vnce_core::{Buffer, Rect, Size};
-use vnce::vnce_term::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
-use vnce::vnce_ui::{Block, StatefulWidget, TextInput, TextInputState};
+use vnce::core::{Buffer, Rect, Size};
+use vnce::term::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use vnce::ui::{Block, StatefulWidget, TextInput, TextInputState};
 
 // Six letters, typed in capitals.
 let mut code = TextInputState::new()
@@ -190,9 +190,9 @@ shaped and right-to-left text is shown right to left; for languages typed throug
 input method, turn it on at the text field's cursor:
 
 ```rust
-use vnce::vnce_core::{Buffer, Rect, Size};
-use vnce::vnce_term::{Event, ImeEvent};
-use vnce::vnce_ui::{StatefulWidget, TextInput, TextInputState};
+use vnce::core::{Buffer, Rect, Size};
+use vnce::term::{Event, ImeEvent};
+use vnce::ui::{StatefulWidget, TextInput, TextInputState};
 
 let mut name = TextInputState::new();
 // In `event`: input method text arrives as `Event::Ime` (only in a window).
@@ -230,8 +230,8 @@ user's data folder: `%APPDATA%\my-game` on Windows, `~/Library/Application Suppo
 on macOS, `~/.local/share/my-game` elsewhere.
 
 ```rust
-use vnce::vnce_game::{ActionMap, Binding, SaveFile};
-use vnce::vnce_term::KeyCode;
+use vnce::game::{ActionMap, Binding, SaveFile};
+use vnce::term::KeyCode;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Action {

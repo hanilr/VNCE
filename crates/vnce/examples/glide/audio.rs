@@ -40,7 +40,7 @@ mod real {
     use std::f32::consts::TAU;
     use std::time::Duration;
 
-    use vnce::vnce_audio::{Audio, Group, Melody, PlayOptions, Preset, Sound, Synth, Voice, Wave};
+    use vnce::audio::{Audio, Group, Melody, PlayOptions, Preset, Sound, Synth, Voice, Wave};
 
     use super::{Mood, Sfx};
 

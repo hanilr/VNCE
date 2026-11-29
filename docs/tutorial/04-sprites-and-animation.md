@@ -6,7 +6,7 @@ Small sprites can be drawn as text: every character is one pixel, the palette gi
 colors, and characters missing from the palette stay transparent.
 
 ```rust
-use vnce::vnce_raster::{BlitOptions, Canvas, Rgba};
+use vnce::raster::{BlitOptions, Canvas, Rgba};
 
 let palette = [
     ('k', Rgba::rgb(30, 24, 40)),
@@ -42,8 +42,8 @@ QOI), sounds and text by name and shares them; the same game reads them from a f
 while you work on it and from a pack file (or from the program itself) when you ship it:
 
 ```rust
-use vnce::vnce_assets::{Assets, PackWriter};
-use vnce::vnce_raster::{Canvas, Rgba};
+use vnce::assets::{Assets, PackWriter};
+use vnce::raster::{Canvas, Rgba};
 
 // A game keeps its files in a folder: `Assets::discover("assets")` reads `assets/`, or
 // `assets.pack` next to the program once it is shipped. Here a pack made in memory
@@ -77,8 +77,8 @@ A `SpriteSheet` holds the frames of an animation: from one image cut into a grid
 canvases.
 
 ```rust
-use vnce::vnce_game::SpriteSheet;
-use vnce::vnce_raster::{BlitOptions, Canvas, Rgba};
+use vnce::game::SpriteSheet;
+use vnce::raster::{BlitOptions, Canvas, Rgba};
 
 let palette = [('w', Rgba::rgb(240, 240, 255)), ('k', Rgba::rgb(30, 24, 40))];
 let wings_up = Canvas::from_art(&["w......w", "ww.kk.ww", ".wwkkww."], &palette);
@@ -97,7 +97,7 @@ An `Animation` says which frames to show and for how long; an `Animator` plays o
 
 ```rust
 use std::time::Duration;
-use vnce::vnce_game::{Animation, Animator, Playback};
+use vnce::game::{Animation, Animator, Playback};
 
 let flap = Animation::new([0, 1], Duration::from_millis(150), Playback::Loop);
 let mut animator = Animator::new(flap);
@@ -122,7 +122,7 @@ animating values.
 
 ```rust
 use std::time::Duration;
-use vnce::vnce_game::{Timer, ease};
+use vnce::game::{Timer, ease};
 
 let mut invincible = Timer::once(Duration::from_millis(1500));
 invincible.update(Duration::from_millis(500));
@@ -143,8 +143,8 @@ quadratic, cubic, sine, back, elastic and bounce curves (`in_`, `out_` and `in_o
 
 ```rust
 use std::time::Duration;
-use vnce::vnce_game::{Tween, ease};
-use vnce::vnce_raster::Rgba;
+use vnce::game::{Tween, ease};
+use vnce::raster::Rgba;
 
 let mut slide = Tween::new(-40.0, 0.0, Duration::from_millis(400)).with_ease(ease::out_back);
 slide.update(Duration::from_millis(100)); // in `update`, with the frame's time
@@ -169,8 +169,8 @@ projection. Positions are 3D; a 2D game leaves z at zero.
 
 ```rust
 use std::time::Duration;
-use vnce::vnce_game::{Emitter, Rng, Spread};
-use vnce::vnce_raster::{BlendMode, Canvas, Rgba};
+use vnce::game::{Emitter, Rng, Spread};
+use vnce::raster::{BlendMode, Canvas, Rgba};
 
 let mut sparks = Emitter::new()
     .spread(Spread::Circle) // every direction on the screen

@@ -6,12 +6,12 @@
 //! On the desktop, `cargo run --example desktop` runs the same game in a window or a
 //! terminal, with the keyboard and the mouse.
 
-use vnce::vnce_core::{Color, Rect, Style};
-use vnce::vnce_game::ActionMap;
-use vnce::vnce_runtime::{Context, Game};
-use vnce::vnce_term::input::MouseButton;
-use vnce::vnce_term::{Frame, GamepadButton, KeyCode};
-use vnce::vnce_ui::{TouchControls, Widget};
+use vnce::core::{Color, Rect, Style};
+use vnce::game::ActionMap;
+use vnce::runtime::{Context, Game};
+use vnce::term::input::MouseButton;
+use vnce::term::{Frame, GamepadButton, KeyCode};
+use vnce::ui::{TouchControls, Widget};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Action {
@@ -121,6 +121,6 @@ impl Game for Demo {
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 fn android_main(app: vnce::android::AndroidApp) {
-    let config = vnce::vnce_runtime::RunConfig::default().with_update_rate(15);
+    let config = vnce::runtime::RunConfig::default().with_update_rate(15);
     let _ = vnce::android::run(app, &mut Demo::new(), config);
 }

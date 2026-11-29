@@ -5,14 +5,14 @@
 //! replaces the top scene): they leave a [`Request`] in the shared data and close, and the
 //! scene below acts on it.
 
-use vnce::vnce_core::{Color, Rect, Style};
-use vnce::vnce_game::{ActionMap, Binding, Rng, Scene, Transition};
-use vnce::vnce_raster::{BlendMode, BlitOptions, Canvas, Font, Rgba};
-use vnce::vnce_runtime::{Context, FpsLimit};
-use vnce::vnce_term::{
+use vnce::core::{Color, Rect, Style};
+use vnce::game::{ActionMap, Binding, Rng, Scene, Transition};
+use vnce::raster::{BlendMode, BlitOptions, Canvas, Font, Rgba};
+use vnce::runtime::{Context, FpsLimit};
+use vnce::term::{
     Event, Frame, GamepadEvent, GamepadEventKind, KeyCode, KeyEventKind, WindowState,
 };
-use vnce::vnce_ui::{
+use vnce::ui::{
     Block, BorderType, Clear, Line, List, ListState, Padding, Slider, Span, StatefulWidget,
     TextInputState, Widget,
 };

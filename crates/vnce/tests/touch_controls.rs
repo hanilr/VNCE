@@ -4,14 +4,14 @@
 
 use std::time::Duration;
 
-use vnce::vnce_core::Rect;
-use vnce::vnce_game::ActionMap;
-use vnce::vnce_runtime::{Context, Game, RunConfig, ScriptedDriver, run_with};
-use vnce::vnce_term::{
+use vnce::core::Rect;
+use vnce::game::ActionMap;
+use vnce::runtime::{Context, Game, RunConfig, ScriptedDriver, run_with};
+use vnce::term::{
     Capabilities, Event, Frame, GamepadButton, KeyCode, KeyEvent, KeyEventKind, KeyModifiers,
     Terminal, TestBackend, TouchEvent, TouchPhase,
 };
-use vnce::vnce_ui::{TouchControls, Widget};
+use vnce::ui::{TouchControls, Widget};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Action {

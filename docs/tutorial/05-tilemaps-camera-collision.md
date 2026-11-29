@@ -8,8 +8,8 @@ character; the legend turns characters into tile numbers (`None` for empty cells
 tiles are solid.
 
 ```rust
-use vnce::vnce_game::{SpriteSheet, TileMap, Tileset};
-use vnce::vnce_raster::{Canvas, Rgba};
+use vnce::game::{SpriteSheet, TileMap, Tileset};
+use vnce::raster::{Canvas, Rgba};
 
 const TILE: u32 = 8;
 
@@ -47,7 +47,7 @@ fast objects never pass through a wall. `hit` tells which sides touched somethin
 example `hit.bottom` means "standing on the ground".
 
 ```rust
-use vnce::vnce_game::{Aabb, move_and_collide};
+use vnce::game::{Aabb, move_and_collide};
 
 // A wall in column 5 (tiles of 8 pixels).
 let solid = |column: i32, _row: i32| column == 5;
@@ -66,8 +66,8 @@ bounds and can smooth its movement, ignore small moves (a dead zone) and shake.
 
 ```rust
 use std::time::Duration;
-use vnce::vnce_game::{Aabb, Camera};
-use vnce::vnce_raster::Canvas;
+use vnce::game::{Aabb, Camera};
+use vnce::raster::Canvas;
 
 let world = Aabb::new(0.0, 0.0, 800.0, 200.0);
 let mut camera = Camera::new(160.0, 90.0)
@@ -103,7 +103,7 @@ Checking every enemy against every bullet gets slow. A `SpatialGrid` finds the o
 near a box quickly. Rebuild it every update (clear, insert), then query:
 
 ```rust
-use vnce::vnce_game::{Aabb, SpatialGrid};
+use vnce::game::{Aabb, SpatialGrid};
 
 let bats = [Aabb::new(10.0, 10.0, 6.0, 4.0), Aabb::new(300.0, 40.0, 6.0, 4.0)];
 let mut grid = SpatialGrid::new(16.0); // about the size of an object
@@ -122,7 +122,7 @@ assert_eq!(grid.query(&player), [0]); // only the first bat touches the player
 can be generated again from its seed (and bugs can be reproduced).
 
 ```rust
-use vnce::vnce_game::Rng;
+use vnce::game::Rng;
 
 let mut rng = Rng::new(2024);
 let width = 20;
@@ -153,9 +153,9 @@ any grid, with a cost for every step, so mud can be slower than grass and cliffs
 one way.
 
 ```rust
-use vnce::vnce_game::path::{Neighbors, Pathfinder, find_on_tilemap};
-use vnce::vnce_game::{SpriteSheet, TileMap, Tileset};
-use vnce::vnce_raster::Canvas;
+use vnce::game::path::{Neighbors, Pathfinder, find_on_tilemap};
+use vnce::game::{SpriteSheet, TileMap, Tileset};
+use vnce::raster::Canvas;
 
 let text = "\
 .........
@@ -188,7 +188,7 @@ farther ones. Going back from a screen point to a tile is the same formula solve
 `x` and `y`:
 
 ```rust
-use vnce::vnce_raster::{Canvas, Rgba};
+use vnce::raster::{Canvas, Rgba};
 
 const TILE_WIDTH: f32 = 24.0;
 const TILE_HEIGHT: f32 = 12.0;

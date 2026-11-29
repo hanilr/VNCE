@@ -6,11 +6,11 @@ use std::io;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use vnce::vnce_core::Size;
-use vnce::vnce_game::{SaveFile, SceneStack};
-use vnce::vnce_raster::PixelMode;
-use vnce::vnce_runtime::{Context, FpsLimit, Game, RunConfig, ScriptedDriver, run_with};
-use vnce::vnce_term::{
+use vnce::core::Size;
+use vnce::game::{SaveFile, SceneStack};
+use vnce::raster::PixelMode;
+use vnce::runtime::{Context, FpsLimit, Game, RunConfig, ScriptedDriver, run_with};
+use vnce::term::{
     Backend, Capabilities, Event, Frame, GraphicsMode, GraphicsProtocol, KeyCode, KeyEvent,
     KeyEventKind, KeyModifiers, Terminal, TerminalOptions,
 };

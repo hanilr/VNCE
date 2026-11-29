@@ -26,8 +26,8 @@ dead zone (`DEAD_ZONE`, 0.15) and stretches the rest back to the full range;
 ```rust
 use std::time::{Duration, Instant};
 
-use vnce::vnce_runtime::InputState;
-use vnce::vnce_term::{Event, GamepadAxis, GamepadButton, GamepadEvent, GamepadEventKind, GamepadId};
+use vnce::runtime::InputState;
+use vnce::term::{Event, GamepadAxis, GamepadButton, GamepadEvent, GamepadEventKind, GamepadId};
 
 // The engine feeds every event to the input state; here we do it by hand.
 let mut input = InputState::new(true, Duration::from_millis(500));
@@ -58,8 +58,8 @@ Bind pads to the actions of chapter 2 next to the keys, and the game needs no se
 code path. Sticks make `axis` smooth; keys give whole steps:
 
 ```rust
-use vnce::vnce_game::{ActionMap, Binding};
-use vnce::vnce_term::{GamepadAxis, GamepadButton, KeyCode};
+use vnce::game::{ActionMap, Binding};
+use vnce::term::{GamepadAxis, GamepadButton, KeyCode};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Action {
@@ -94,7 +94,7 @@ pads without motors ignore it.
 ```rust,no_run
 use std::time::Duration;
 
-use vnce::vnce_runtime::Context;
+use vnce::runtime::Context;
 
 fn crashed(ctx: &Context) {
     ctx.rumble(0.8, Duration::from_millis(400));
@@ -111,9 +111,9 @@ and turns the fingers on them into a gamepad's buttons; feed its events to the i
 state and the gamepad bindings above work by touch:
 
 ```rust
-use vnce::vnce_core::{Position, Rect};
-use vnce::vnce_term::{Event, GamepadButton, GamepadEventKind};
-use vnce::vnce_ui::TouchControls;
+use vnce::core::{Position, Rect};
+use vnce::term::{Event, GamepadButton, GamepadEventKind};
+use vnce::ui::TouchControls;
 
 let mut touch = TouchControls::new().button(GamepadButton::South, "Jump");
 let screen = Rect::new(0, 0, 60, 20);
@@ -140,8 +140,8 @@ since the last update. Hide the pointer while it is grabbed, and let it go when 
 player stops looking or opens a menu:
 
 ```rust,no_run
-use vnce::vnce_runtime::Context;
-use vnce::vnce_term::input::MouseButton;
+use vnce::runtime::Context;
+use vnce::term::input::MouseButton;
 
 struct Look {
     yaw: f32,
@@ -172,7 +172,7 @@ impl Look {
 }
 ```
 
-`vnce::vnce_core::math::direction(yaw, pitch)` turns the angles into the camera's
+`vnce::core::math::direction(yaw, pitch)` turns the angles into the camera's
 forward vector for `Camera3d::new` (chapter 10). Terminals ignore the grab and report no raw
 motion; fall back to the pointer's own movement there (`input.drag(MouseButton::Right)`,
 or the change of `mouse_pixel()`), as Glide's orbit camera does.

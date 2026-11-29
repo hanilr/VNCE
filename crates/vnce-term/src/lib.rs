@@ -31,8 +31,8 @@ pub use capabilities::Capabilities;
 pub use gamepad::{GamepadAxis, GamepadButton, GamepadEvent, GamepadEventKind, GamepadId};
 pub use graphics::{GraphicsMode, GraphicsProtocol};
 pub use input::{
-    CursorIcon, Event, ImeEvent, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ParseKeyCodeError,
-    TouchEvent, TouchPhase,
+    CursorIcon, Event, ImeEvent, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton,
+    MouseEvent, MouseEventKind, ParseKeyCodeError, TouchEvent, TouchPhase,
 };
 pub use native::{ExternalImage, FrameView, ImageView, WindowRequest, WindowState};
 pub use query::TerminalInfo;

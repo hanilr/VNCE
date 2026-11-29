@@ -3,13 +3,13 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use vnce::vnce_game::{
+use vnce::game::{
     Aabb, Animation, Animator, Camera, Emitter, Playback, Rng, Scene, SpatialGrid, Spread,
     SpriteSheet, Timer, Transition, ease, move_and_collide,
 };
-use vnce::vnce_raster::{BlendMode, BlitOptions, Canvas, Font, PixelRect, Rgba};
-use vnce::vnce_runtime::Context;
-use vnce::vnce_term::{Frame, GraphicsMode};
+use vnce::raster::{BlendMode, BlitOptions, Canvas, Font, PixelRect, Rgba};
+use vnce::runtime::Context;
+use vnce::term::{Frame, GraphicsMode};
 
 use crate::audio::{PADS, Sfx};
 use crate::visuals::Slot;
@@ -1038,9 +1038,9 @@ pub fn hue_color(hue: f32, value: f32) -> Rgba {
 
 #[cfg(test)]
 mod tests {
-    use vnce::vnce_game::{Aabb, SaveFile};
-    use vnce::vnce_raster::PixelMode;
-    use vnce::vnce_term::GraphicsMode;
+    use vnce::game::{Aabb, SaveFile};
+    use vnce::raster::PixelMode;
+    use vnce::term::GraphicsMode;
 
     use super::{FrameInfo, Play};
     use crate::Shared;

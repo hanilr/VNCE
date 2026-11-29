@@ -2,14 +2,12 @@
 
 use std::time::Instant;
 
-use vnce::vnce_core::{Color, Style};
-use vnce::vnce_game::{ActionMap, Binding, Rng, Scene, Transition};
-use vnce::vnce_raster::{Canvas, Font, Rgba};
-use vnce::vnce_runtime::{Context, FpsLimit};
-use vnce::vnce_term::{Event, Frame, GamepadEvent, GamepadEventKind, KeyCode, KeyEventKind};
-use vnce::vnce_ui::{
-    Block, BorderType, Clear, Line, List, ListState, Padding, StatefulWidget, Widget,
-};
+use vnce::core::{Color, Style};
+use vnce::game::{ActionMap, Binding, Rng, Scene, Transition};
+use vnce::raster::{Canvas, Font, Rgba};
+use vnce::runtime::{Context, FpsLimit};
+use vnce::term::{Event, Frame, GamepadEvent, GamepadEventKind, KeyCode, KeyEventKind};
+use vnce::ui::{Block, BorderType, Clear, Line, List, ListState, Padding, StatefulWidget, Widget};
 
 use crate::audio::Sfx;
 use crate::play::Play;
@@ -180,7 +178,7 @@ impl Scene<Shared> for Title {
         };
         let area = frame.area();
         let centered = area.centered(30, 9);
-        let menu_area = vnce::vnce_core::Rect {
+        let menu_area = vnce::core::Rect {
             y: (centered.y + area.height / 6).min(area.height.saturating_sub(centered.height + 1)),
             ..centered
         };

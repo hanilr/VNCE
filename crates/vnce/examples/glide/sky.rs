@@ -12,7 +12,7 @@
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
-use vnce::vnce_raster::{Canvas, Rgba};
+use vnce::raster::{Canvas, Rgba};
 
 use crate::math::{Vec3, dot, normalize};
 

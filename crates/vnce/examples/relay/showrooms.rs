@@ -5,13 +5,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use vnce::vnce_core::{Color, Modifiers, Rect, Style};
-use vnce::vnce_game::{Scene, Transition};
-use vnce::vnce_raster::{Canvas, Font, PixelMode, Quality, RenderOptions, Rgba, ScaleQuality};
-use vnce::vnce_runtime::Context;
-use vnce::vnce_term::input::MouseButton;
-use vnce::vnce_term::{Frame, GraphicsMode, KeyCode};
-use vnce::vnce_ui::{
+use vnce::core::{Color, Modifiers, Rect, Style};
+use vnce::game::{Scene, Transition};
+use vnce::raster::{Canvas, Font, PixelMode, Quality, RenderOptions, Rgba, ScaleQuality};
+use vnce::runtime::Context;
+use vnce::term::input::MouseButton;
+use vnce::term::{Frame, GraphicsMode, KeyCode};
+use vnce::ui::{
     Block, BorderType, Constraint, Corner, FpsOverlay, Gauge, Layout, Line, List, ListState,
     Padding, Paragraph, Span, StatefulWidget, Text, Widget,
 };
@@ -555,7 +555,7 @@ impl Scene<Shared> for Archive {
 }
 
 /// One block of each border type, side by side.
-fn border_kinds(area: Rect, buffer: &mut vnce::vnce_core::Buffer) {
+fn border_kinds(area: Rect, buffer: &mut vnce::core::Buffer) {
     let kinds = [
         BorderType::Plain,
         BorderType::Rounded,

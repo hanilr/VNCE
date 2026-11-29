@@ -33,11 +33,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use vnce::vnce_assets::{AssetError, Assets, PackWriter};
-use vnce::vnce_core::{Color, Rect, Style};
-use vnce::vnce_raster::{BlitOptions, Canvas, PixelRect, Rgba};
-use vnce::vnce_runtime::{Context, Game, RunConfig};
-use vnce::vnce_term::{Event, Frame, KeyCode, KeyEventKind};
+use vnce::assets::{AssetError, Assets, PackWriter};
+use vnce::core::{Color, Rect, Style};
+use vnce::raster::{BlitOptions, Canvas, PixelRect, Rgba};
+use vnce::runtime::{Context, Game, RunConfig};
+use vnce::term::{Event, Frame, KeyCode, KeyEventKind};
 
 /// The example's own asset folder.
 const FOLDER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/assets/files");
@@ -108,15 +108,15 @@ impl Level {
 #[derive(Default)]
 struct Sound {
     #[cfg(feature = "audio")]
-    audio: Option<vnce::vnce_audio::Audio>,
+    audio: Option<vnce::audio::Audio>,
     #[cfg(feature = "audio")]
-    step: Option<vnce::vnce_audio::Sound>,
+    step: Option<vnce::audio::Sound>,
 }
 
 impl Sound {
     #[cfg(feature = "audio")]
     fn start(&mut self) {
-        self.audio = vnce::vnce_audio::Audio::new().ok();
+        self.audio = vnce::audio::Audio::new().ok();
     }
 
     #[cfg_attr(not(feature = "audio"), allow(clippy::unused_self))]
@@ -374,9 +374,9 @@ fn present(frame: &mut Frame<'_>, area: Rect, world: &Canvas) {
 mod tests {
     use std::time::Duration;
 
-    use vnce::vnce_assets::Assets;
-    use vnce::vnce_runtime::{RunConfig, ScriptedDriver, run_with};
-    use vnce::vnce_term::{
+    use vnce::assets::Assets;
+    use vnce::runtime::{RunConfig, ScriptedDriver, run_with};
+    use vnce::term::{
         Capabilities, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, Terminal, TestBackend,
     };
 

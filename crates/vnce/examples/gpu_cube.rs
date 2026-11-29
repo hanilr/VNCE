@@ -27,14 +27,14 @@ use std::f32::consts::TAU;
 use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
-use vnce::vnce_core::{Color, Rect, Style};
-use vnce::vnce_gpu::{
+use vnce::core::{Color, Rect, Style};
+use vnce::gpu::{
     Fog, Gpu, GpuOptions, Light, Mat4, Mesh, MeshDraw, MeshRenderer, MeshRendererOptions,
     MeshScene, Readback, RenderTarget, Vec3, Vertex,
 };
-use vnce::vnce_raster::{Canvas, Rgba};
-use vnce::vnce_runtime::{Context, Game, RunConfig};
-use vnce::vnce_term::{Event, Frame, GraphicsMode, KeyCode, KeyEventKind};
+use vnce::raster::{Canvas, Rgba};
+use vnce::runtime::{Context, Game, RunConfig};
+use vnce::term::{Event, Frame, GraphicsMode, KeyCode, KeyEventKind};
 
 const BACKGROUND: Rgba = Rgba::rgb(12, 14, 28);
 

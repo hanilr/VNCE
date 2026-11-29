@@ -3,7 +3,7 @@
 //! otherwise. The game places the tiles under the camera, so the sea moves with the world
 //! (a `ShaderQuad` only knows the time).
 
-use vnce::vnce_raster::{Canvas, Rgba};
+use vnce::raster::{Canvas, Rgba};
 
 /// Size of the ocean picture in world pixels; it repeats seamlessly in both directions.
 pub const OCEAN_WIDTH: u32 = 128;
@@ -167,9 +167,9 @@ fn cpu_ocean(canvas: &mut Canvas, time: f32) {
 
 #[cfg(feature = "gpu")]
 mod gpu {
-    use vnce::vnce_gpu::color::linear_rgba;
-    use vnce::vnce_gpu::{Gpu, GpuOptions, Readback, RenderTarget, ShaderQuad};
-    use vnce::vnce_raster::Canvas;
+    use vnce::gpu::color::linear_rgba;
+    use vnce::gpu::{Gpu, GpuOptions, Readback, RenderTarget, ShaderQuad};
+    use vnce::raster::Canvas;
 
     use super::{OCEAN_HEIGHT, OCEAN_WIDTH, SHADES, cpu_ocean};
 

@@ -15,10 +15,10 @@
 
 use std::collections::VecDeque;
 
-use vnce::vnce_core::{Buffer, Color, Position, Rect, Style};
-use vnce::vnce_game::Rng;
-use vnce::vnce_runtime::{Context, FpsLimit, Game, RunConfig, RunError};
-use vnce::vnce_term::{Event, Frame, KeyCode, KeyEventKind};
+use vnce::core::{Buffer, Color, Position, Rect, Style};
+use vnce::game::Rng;
+use vnce::runtime::{Context, FpsLimit, Game, RunConfig, RunError};
+use vnce::term::{Event, Frame, KeyCode, KeyEventKind};
 
 /// Player speed in cells per second. Terminal cells are about twice as tall as they are
 /// wide, so the vertical speed is halved to make diagonal movement look even.

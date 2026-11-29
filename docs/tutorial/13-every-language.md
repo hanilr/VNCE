@@ -12,7 +12,7 @@ Wide characters (Chinese, Japanese, Korean, most emoji) take two cells. `set_str
 handles all of this and returns where the text ended:
 
 ```rust
-use vnce::vnce_core::{Buffer, Size, Style};
+use vnce::core::{Buffer, Size, Style};
 
 let mut buffer = Buffer::empty(Size::new(20, 1));
 let end = buffer.set_string(0, 0, "Çay 日本 e\u{301}", Style::new());
@@ -40,7 +40,7 @@ font has ASCII, Latin-1 and Latin Extended-A (Turkish, Polish, Czech, …), Gree
 Cyrillic:
 
 ```rust
-use vnce::vnce_raster::{Canvas, Font, Rgba};
+use vnce::raster::{Canvas, Font, Rgba};
 
 let font = Font::builtin();
 assert!("Şimdi Καλημέρα Привет".chars().all(|c| c == ' ' || font.has_glyph(c)));
@@ -54,7 +54,7 @@ TrueType or OpenType font at a pixel size. Characters that advance twice as far 
 wide, as in a terminal (`font.is_wide(c)`):
 
 ```rust,no_run
-use vnce::vnce_raster::{Canvas, Font, Rgba};
+use vnce::raster::{Canvas, Font, Rgba};
 
 let font = Font::from_ttf(&std::fs::read("NotoSansJP-Regular.ttf")?, 16.0)?;
 let mut canvas = Canvas::new(320, 24);
@@ -76,10 +76,10 @@ finished text. In a window, turn the input method on while a text field has the 
 at the field's cursor, and give its events to the field:
 
 ```rust,no_run
-use vnce::vnce_core::Rect;
-use vnce::vnce_runtime::{Context, Game};
-use vnce::vnce_term::{Event, Frame};
-use vnce::vnce_ui::{StatefulWidget, TextInput, TextInputState};
+use vnce::core::Rect;
+use vnce::runtime::{Context, Game};
+use vnce::term::{Event, Frame};
+use vnce::ui::{StatefulWidget, TextInput, TextInputState};
 
 struct NameScreen {
     name: TextInputState,

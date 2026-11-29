@@ -69,7 +69,7 @@ mod real {
     use std::cell::{Cell, RefCell};
     use std::time::Duration;
 
-    use vnce::vnce_audio::{Audio, Group, Melody, PlayOptions, Preset, Sound, Synth, Voice, Wave};
+    use vnce::audio::{Audio, Group, Melody, PlayOptions, Preset, Sound, Synth, Voice, Wave};
 
     use super::{Mood, Sfx, shaped_noise};
     use crate::island::Ground;

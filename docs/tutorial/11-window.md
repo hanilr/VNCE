@@ -25,9 +25,9 @@ cargo run --release --features vnce/window -- --terminal  # the terminal
 For a title, a size, a font size or fullscreen at start, open the window yourself:
 
 ```rust,no_run
-use vnce::vnce_runtime::{Context, Game, RunConfig};
-use vnce::vnce_term::Frame;
-use vnce::vnce_window::{WindowOptions, WindowSize};
+use vnce::runtime::{Context, Game, RunConfig};
+use vnce::term::Frame;
+use vnce::window::{WindowOptions, WindowSize};
 
 struct Hello;
 
@@ -37,15 +37,15 @@ impl Game for Hello {
     fn render(&mut self, _ctx: &Context, frame: &mut Frame<'_>) {
         frame
             .buffer_mut()
-            .set_string(1, 1, "Hello from a window!", vnce::vnce_core::Style::new());
+            .set_string(1, 1, "Hello from a window!", vnce::core::Style::new());
     }
 }
 
 let mut options = WindowOptions::titled("Hello");
 options.size = WindowSize::Cells(100, 34); // or WindowSize::Pixels(1280, 720)
 options.font_size = 18.0; // logical pixels; the screen's scale is applied
-vnce::vnce_window::run(&mut Hello, RunConfig::default(), &options)?;
-# Ok::<(), vnce::vnce_runtime::RunError>(())
+vnce::window::run(&mut Hello, RunConfig::default(), &options)?;
+# Ok::<(), vnce::runtime::RunError>(())
 ```
 
 `vnce_window::run` must be called on the main thread (macOS requires it).
@@ -75,7 +75,7 @@ The window does what the game asks from the next frame on. A settings screen rea
 `ctx.window_state()` (`None` in a terminal) and changes it:
 
 ```rust,no_run
-use vnce::vnce_runtime::Context;
+use vnce::runtime::Context;
 
 fn window_settings(ctx: &Context) {
     let Some(state) = ctx.window_state() else {
@@ -98,8 +98,8 @@ and Relay keep the display method chosen in a terminal apart from the window's.
 The window shows the VNCE icon until the game gives its own:
 
 ```rust,no_run
-use vnce::vnce_raster::Canvas;
-use vnce::vnce_window::WindowOptions;
+use vnce::raster::Canvas;
+use vnce::window::WindowOptions;
 
 let mut options = WindowOptions::titled("My game");
 options.icon = Some(Canvas::load_png("icon.png")?); // 32 × 32 or 48 × 48 works best

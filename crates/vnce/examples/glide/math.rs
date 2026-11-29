@@ -6,7 +6,7 @@
 //! `0..=1`. `vnce_gpu::Mat4` is the same type, so the GPU renderer uses it as it is. This
 //! module adds what only Glide needs: its lens and distances on the ground.
 
-pub use vnce::vnce_core::math::{
+pub use vnce::core::math::{
     Camera3d, Mat4, Vec3, add, add_scaled, cross, direction, dot, length, lerp, normalize, rotate,
     scale, sub,
 };

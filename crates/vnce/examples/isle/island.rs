@@ -4,7 +4,7 @@
 use std::cmp::Reverse;
 use std::collections::VecDeque;
 
-use vnce::vnce_game::{Pathfinder, Rng};
+use vnce::game::{Pathfinder, Rng};
 
 /// Tiles per side, with a ring of open sea around the land.
 pub const SIZE: usize = 40;

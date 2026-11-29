@@ -8,9 +8,7 @@ program ends, even after a panic).
 ## The smallest game
 
 ```rust,no_run
-use vnce::vnce_core::{Color, Style};
-use vnce::vnce_runtime::{self, Context, Game, RunConfig};
-use vnce::vnce_term::{Frame, KeyCode};
+use vnce::prelude::*;
 
 struct Hello {
     updates: u64,
@@ -33,12 +31,19 @@ impl Game for Hello {
     }
 }
 
-fn main() -> Result<(), vnce_runtime::RunError> {
-    vnce_runtime::run(&mut Hello { updates: 0 }, RunConfig::default())
+fn main() -> Result<(), RunError> {
+    vnce::run(&mut Hello { updates: 0 }, RunConfig::default())
 }
 ```
 
 Run it with `cargo run`. `Ctrl+C` also quits (see `RunConfig::quit_on_ctrl_c`).
+
+`vnce::prelude` brings in what almost every game uses (`Game`, `Context`, `Frame`,
+`Style`, `Color`, `KeyCode`, `Canvas`, ...). Everything else is in one module per part
+of the engine: `vnce::core`, `vnce::term`, `vnce::runtime`, `vnce::raster`, `vnce::ui`,
+`vnce::game`, `vnce::assets`, and with their features `vnce::gpu`, `vnce::audio` and
+`vnce::window`. The next chapters import from them by name, so you can see where each
+type lives.
 
 ## What happens here
 
@@ -56,7 +61,7 @@ Run it with `cargo run`. `Ctrl+C` also quits (see `RunConfig::quit_on_ctrl_c`).
 true color; the engine lowers them automatically on terminals with fewer colors.
 
 ```rust
-use vnce::vnce_core::{Buffer, Color, Rect, Size, Style};
+use vnce::core::{Buffer, Color, Rect, Size, Style};
 
 let mut buffer = Buffer::empty(Size::new(20, 2));
 let title = Style::new().fg(Color::rgb(20, 16, 24)).bg(Color::rgb(140, 200, 255)).bold();
@@ -73,7 +78,7 @@ assert_eq!(buffer.cell(1, 0).unwrap().symbol(), "M");
 `with_...` method changes it:
 
 ```rust
-use vnce::vnce_runtime::{FpsLimit, RunConfig};
+use vnce::runtime::{FpsLimit, RunConfig};
 
 let config = RunConfig::default()
     .with_update_rate(60) // updates per second

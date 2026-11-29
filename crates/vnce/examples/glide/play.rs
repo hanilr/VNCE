@@ -5,13 +5,13 @@
 use std::collections::{HashMap, VecDeque};
 use std::time::Duration;
 
-use vnce::vnce_core::{Color, Rect, Style};
-use vnce::vnce_game::{Emitter, Particle, Rng, Scene, Transition};
-use vnce::vnce_raster::{Canvas, Rgba};
-use vnce::vnce_runtime::Context;
-use vnce::vnce_term::input::MouseButton;
-use vnce::vnce_term::{CursorIcon, Frame};
-use vnce::vnce_ui::{Block, BorderType, Clear, Gauge, Line, Paragraph, Widget};
+use vnce::core::{Color, Rect, Style};
+use vnce::game::{Emitter, Particle, Rng, Scene, Transition};
+use vnce::raster::{Canvas, Rgba};
+use vnce::runtime::Context;
+use vnce::term::input::MouseButton;
+use vnce::term::{CursorIcon, Frame};
+use vnce::ui::{Block, BorderType, Clear, Gauge, Line, Paragraph, Widget};
 
 use crate::audio::{Mood, Sfx};
 use crate::course::{self, Course, Layout, RING_RADIUS, Ring, start_point};

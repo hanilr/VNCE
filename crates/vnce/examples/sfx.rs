@@ -20,12 +20,12 @@
     reason = "sizes, pixels and settings are small"
 )]
 
-use vnce::vnce_audio::{Audio, Preset, Sound, Synth, Wave};
-use vnce::vnce_core::{Color, Style};
-use vnce::vnce_raster::{Canvas, PixelMode, RenderOptions, Rgba};
-use vnce::vnce_runtime::{Context, Game, RunConfig};
-use vnce::vnce_term::{Event, Frame, KeyCode, KeyEventKind};
-use vnce::vnce_ui::{
+use vnce::audio::{Audio, Preset, Sound, Synth, Wave};
+use vnce::core::{Color, Style};
+use vnce::raster::{Canvas, PixelMode, RenderOptions, Rgba};
+use vnce::runtime::{Context, Game, RunConfig};
+use vnce::term::{Event, Frame, KeyCode, KeyEventKind};
+use vnce::ui::{
     Block, BorderType, Constraint, Layout, Line, List, ListState, Paragraph, Span, StatefulWidget,
     Widget,
 };

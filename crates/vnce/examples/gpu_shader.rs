@@ -25,11 +25,11 @@
 
 use std::time::{Duration, Instant};
 
-use vnce::vnce_core::{Buffer, Color, Rect, Size, Style};
-use vnce::vnce_gpu::{Gpu, GpuOptions, Readback, RenderTarget, ShaderQuad};
-use vnce::vnce_raster::{Canvas, PixelMode, RenderOptions};
-use vnce::vnce_runtime::{Context, Game, RunConfig};
-use vnce::vnce_term::{Event, Frame, GraphicsMode, KeyCode, KeyEventKind};
+use vnce::core::{Buffer, Color, Rect, Size, Style};
+use vnce::gpu::{Gpu, GpuOptions, Readback, RenderTarget, ShaderQuad};
+use vnce::raster::{Canvas, PixelMode, RenderOptions};
+use vnce::runtime::{Context, Game, RunConfig};
+use vnce::term::{Event, Frame, GraphicsMode, KeyCode, KeyEventKind};
 
 /// Spheres over a checkered floor, with soft shadows and fog.
 const SCENE: &str = "

@@ -22,7 +22,7 @@ Windows, llvmpipe on Linux: slow, but it works). It can still fail, for example 
 on a server, so keep a CPU way to draw:
 
 ```rust,no_run
-use vnce::vnce_gpu::{Gpu, GpuOptions};
+use vnce::gpu::{Gpu, GpuOptions};
 
 let gpu = match Gpu::new(GpuOptions::default()) {
     Ok(gpu) => Some(gpu),
@@ -47,11 +47,11 @@ goes from `(0, 0)` at the top left to `(1, 1)` at the bottom right; the result i
 color:
 
 ```rust,no_run
-use vnce::vnce_core::Rect;
-use vnce::vnce_gpu::{Gpu, GpuOptions, RenderTarget, ShaderQuad};
-use vnce::vnce_raster::Canvas;
-use vnce::vnce_runtime::{Context, Game, RunConfig};
-use vnce::vnce_term::Frame;
+use vnce::core::Rect;
+use vnce::gpu::{Gpu, GpuOptions, RenderTarget, ShaderQuad};
+use vnce::raster::Canvas;
+use vnce::runtime::{Context, Game, RunConfig};
+use vnce::term::Frame;
 
 const SKY: &str = "
 fn shade(uv: vec2<f32>, time: f32, resolution: vec2<f32>) -> vec4<f32> {
@@ -115,7 +115,7 @@ frame number passed to `render`.
 which one was found (for a status line or a log):
 
 ```rust,no_run
-use vnce::vnce_gpu::{Backend, Backends, DeviceKind, Gpu, GpuOptions};
+use vnce::gpu::{Backend, Backends, DeviceKind, Gpu, GpuOptions};
 
 let mut options = GpuOptions::default();
 options.backends = Backends::none().with(Backend::Vulkan).with(Backend::Gl);
@@ -124,7 +124,7 @@ let info = gpu.info();
 if info.kind == DeviceKind::Software {
     println!("no graphics card: {} renders on the CPU", info.name);
 }
-# Ok::<(), vnce::vnce_gpu::GpuError>(())
+# Ok::<(), vnce::gpu::GpuError>(())
 ```
 
 Players can choose too, without a new build: `VNCE_GPU_BACKEND=gl` or `VNCE_GPU_POWER=low`

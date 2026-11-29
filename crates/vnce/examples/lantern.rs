@@ -27,19 +27,19 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-use vnce::vnce_core::{Color, Rect, Style};
-use vnce::vnce_game::{
+use vnce::core::{Color, Rect, Style};
+use vnce::game::{
     Aabb, ActionMap, Animation, Animator, Binding, Camera, Playback, Rng, SaveFile, Scene,
     SceneStack, SpatialGrid, SpriteSheet, TileMap, Tileset, Timer, Transition, ease,
     move_and_collide,
 };
-use vnce::vnce_raster::{BlitOptions, Canvas, Font, Rgba};
-use vnce::vnce_runtime::{Context, FpsLimit, RunConfig};
-use vnce::vnce_term::{
+use vnce::raster::{BlitOptions, Canvas, Font, Rgba};
+use vnce::runtime::{Context, FpsLimit, RunConfig};
+use vnce::term::{
     Event, Frame, GamepadAxis, GamepadButton, GamepadEvent, GamepadEventKind, GraphicsMode,
     KeyCode, KeyEventKind,
 };
-use vnce::vnce_ui::{
+use vnce::ui::{
     Alignment, Block, BorderType, Clear, Line, List, ListState, Paragraph, StatefulWidget, Widget,
 };
 
@@ -455,19 +455,19 @@ enum Sfx {
 
 #[cfg(feature = "audio")]
 struct Sounds {
-    audio: Option<vnce::vnce_audio::Audio>,
-    gem: vnce::vnce_audio::Sound,
-    hit: vnce::vnce_audio::Sound,
-    open: vnce::vnce_audio::Sound,
-    blip: vnce::vnce_audio::Sound,
-    music: vnce::vnce_audio::Sound,
-    music_voice: std::cell::RefCell<Option<vnce::vnce_audio::Voice>>,
+    audio: Option<vnce::audio::Audio>,
+    gem: vnce::audio::Sound,
+    hit: vnce::audio::Sound,
+    open: vnce::audio::Sound,
+    blip: vnce::audio::Sound,
+    music: vnce::audio::Sound,
+    music_voice: std::cell::RefCell<Option<vnce::audio::Voice>>,
 }
 
 #[cfg(feature = "audio")]
 impl Sounds {
     fn new() -> Self {
-        use vnce::vnce_audio::{Audio, Melody, Preset, Sound, Synth, Wave};
+        use vnce::audio::{Audio, Melody, Preset, Sound, Synth, Wave};
 
         let audio = Audio::new().ok();
         let rate = audio.as_ref().map_or(44_100, Audio::sample_rate);
@@ -508,7 +508,7 @@ impl Sounds {
     }
 
     fn music(&self, on: bool) {
-        use vnce::vnce_audio::PlayOptions;
+        use vnce::audio::PlayOptions;
         let Some(audio) = &self.audio else {
             return;
         };
@@ -526,7 +526,7 @@ impl Sounds {
     }
 
     fn volumes(&self, music: u32, effects: u32) {
-        use vnce::vnce_audio::Group;
+        use vnce::audio::Group;
         if let Some(audio) = &self.audio {
             audio.set_group_volume(Group::Music, music as f32 / 100.0);
             audio.set_group_volume(Group::Effects, effects as f32 / 100.0);
@@ -632,7 +632,7 @@ fn popup(frame: &mut Frame<'_>, title: &str, lines: Vec<Line<'_>>, accent: Color
                 .border_type(BorderType::Rounded)
                 .border_style(Style::new().fg(accent))
                 .title(Line::from(format!(" {title} ")).centered())
-                .padding(vnce::vnce_ui::Padding::vertical(1)),
+                .padding(vnce::ui::Padding::vertical(1)),
         )
         .render(area, buffer);
 }
@@ -816,7 +816,7 @@ impl Scene<Shared> for Title {
                     .border_style(Style::new().fg(Color::rgb(255, 210, 110)))
                     .title(Line::from(" LANTERN ").centered())
                     .title_bottom(Line::from(best).centered())
-                    .padding(vnce::vnce_ui::Padding::new(2, 2, 1, 1)),
+                    .padding(vnce::ui::Padding::new(2, 2, 1, 1)),
             )
             .render(menu_area, buffer, &mut self.menu);
         help_line(
@@ -963,7 +963,7 @@ impl Scene<Shared> for Settings {
                     .border_style(Style::new().fg(Color::rgb(140, 200, 255)))
                     .title(Line::from(" Settings ").centered())
                     .title_bottom(Line::from(note).centered())
-                    .padding(vnce::vnce_ui::Padding::new(2, 2, 1, 1)),
+                    .padding(vnce::ui::Padding::new(2, 2, 1, 1)),
             )
             .render(area, buffer, &mut self.menu);
     }
@@ -1136,7 +1136,7 @@ impl Scene<Shared> for Controls {
                     .border_style(Style::new().fg(Color::rgb(140, 200, 255)))
                     .title(Line::from(" Controls ").centered())
                     .title_bottom(Line::from(" Enter: change · Backspace: default ").centered())
-                    .padding(vnce::vnce_ui::Padding::new(2, 2, 1, 1)),
+                    .padding(vnce::ui::Padding::new(2, 2, 1, 1)),
             )
             .render(area, buffer, &mut self.menu);
     }

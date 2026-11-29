@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use vnce::vnce_game::{Aabb, Animation, Animator, Playback, Rng, move_and_collide};
+use vnce::game::{Aabb, Animation, Animator, Playback, Rng, move_and_collide};
 
 use crate::island::{Ground, Island, SIZE, index};
 

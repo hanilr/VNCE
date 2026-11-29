@@ -20,7 +20,7 @@ cargo run --release -- --terminal   # the same build in the terminal (or VNCE_TE
 ```
 
 For more control (title, size in cells or pixels, font size, fullscreen at start, icon,
-vsync) call `vnce::vnce_window::run(&mut game, config, &options)` with
+vsync) call `vnce::window::run(&mut game, config, &options)` with
 `vnce_window::WindowOptions`.
 
 In the window, F11 and Alt+Enter switch fullscreen, keys are reported with presses and
@@ -70,7 +70,7 @@ games with a CPU renderer still run.
   ```rust,ignore
   #[unsafe(no_mangle)]
   fn android_main(app: vnce::android::AndroidApp) {
-      let _ = vnce::android::run(app, &mut MyGame::new(), vnce::vnce_runtime::RunConfig::default());
+      let _ = vnce::android::run(app, &mut MyGame::new(), vnce::runtime::RunConfig::default());
   }
   ```
 
@@ -151,8 +151,8 @@ Windows, evdev on Linux, macOS game controllers). They arrive as `Event::Gamepad
 `ActionMap` binds their buttons and stick directions like keys:
 
 ```rust
-use vnce::vnce_game::{ActionMap, Binding};
-use vnce::vnce_term::{GamepadAxis, GamepadButton, KeyCode};
+use vnce::game::{ActionMap, Binding};
+use vnce::term::{GamepadAxis, GamepadButton, KeyCode};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Action {

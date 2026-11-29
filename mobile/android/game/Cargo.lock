@@ -2235,6 +2235,7 @@ dependencies = [
  "vnce-raster",
  "vnce-runtime",
  "vnce-term",
+ "wgpu",
  "winit",
 ]
 

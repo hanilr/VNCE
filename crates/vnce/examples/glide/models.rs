@@ -4,7 +4,7 @@
 
 use std::f32::consts::TAU;
 
-use vnce::vnce_raster::Rgba;
+use vnce::raster::Rgba;
 
 use crate::math::{Mat4, Vec3, add, cross, dot, normalize, scale, sub};
 

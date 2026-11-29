@@ -5,15 +5,15 @@
 use std::f32::consts::FRAC_PI_2;
 use std::time::{Duration, Instant};
 
-use vnce::vnce_core::{Color, Rect, Style};
-use vnce::vnce_game::{
+use vnce::core::{Color, Rect, Style};
+use vnce::game::{
     Aabb, Animation, Animator, Camera, Emitter, Playback, Rng, Scene, SpatialGrid, SpriteSheet,
     Transition, Tween, ease, move_and_collide,
 };
-use vnce::vnce_raster::{BlendMode, BlitOptions, Canvas, Font, PixelRect, Rgba};
-use vnce::vnce_runtime::Context;
-use vnce::vnce_term::Frame;
-use vnce::vnce_ui::{Gauge, Line, Paragraph, Span, Widget};
+use vnce::raster::{BlendMode, BlitOptions, Canvas, Font, PixelRect, Rgba};
+use vnce::runtime::Context;
+use vnce::term::Frame;
+use vnce::ui::{Gauge, Line, Paragraph, Span, Widget};
 
 use crate::art;
 use crate::audio::{Mood, Sfx};
@@ -1448,7 +1448,7 @@ mod tests {
     /// after the celebration; at night without it, the game is lost.
     #[test]
     fn the_beacon_wins_and_night_loses() {
-        let shared = crate::Shared::new(vnce::vnce_game::SaveFile::new(), false, false);
+        let shared = crate::Shared::new(vnce::game::SaveFile::new(), false, false);
         let mut play = Play::new(6);
         for crystal in &mut play.crystals {
             crystal.taken = true;
@@ -1484,7 +1484,7 @@ mod tests {
             return;
         };
         let gpu = std::env::var("ISLE_GPU").is_ok();
-        let shared = crate::Shared::new(vnce::vnce_game::SaveFile::new(), gpu, false);
+        let shared = crate::Shared::new(vnce::game::SaveFile::new(), gpu, false);
         let mut play = Play::new(2);
         let settle = |play: &mut Play| {
             let (x, y) = play.player.position;
@@ -1508,12 +1508,8 @@ mod tests {
         play.hover = None;
 
         play.turn = Some(
-            vnce::vnce_game::Tween::new(
-                0.0,
-                std::f32::consts::FRAC_PI_2,
-                Duration::from_millis(450),
-            )
-            .with_ease(vnce::vnce_game::ease::in_out_cubic),
+            vnce::game::Tween::new(0.0, std::f32::consts::FRAC_PI_2, Duration::from_millis(450))
+                .with_ease(vnce::game::ease::in_out_cubic),
         );
         if let Some(turn) = &mut play.turn {
             turn.update(Duration::from_millis(225));

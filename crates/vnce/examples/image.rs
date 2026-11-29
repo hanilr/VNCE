@@ -22,11 +22,11 @@
 
 use std::time::{Duration, Instant};
 
-use vnce::vnce_core::{Color, Rect, Size, Style};
-use vnce::vnce_raster::protocol::{kitty, sixel};
-use vnce::vnce_raster::{Canvas, Rgba};
-use vnce::vnce_runtime::{Context, Game, RunConfig};
-use vnce::vnce_term::{
+use vnce::core::{Color, Rect, Size, Style};
+use vnce::raster::protocol::{kitty, sixel};
+use vnce::raster::{Canvas, Rgba};
+use vnce::runtime::{Context, Game, RunConfig};
+use vnce::term::{
     Event, Frame, GraphicsMode, GraphicsProtocol, KeyCode, KeyEventKind, TerminalInfo,
 };
 
@@ -158,7 +158,7 @@ fn measure(
             sixel::encode(&scaled, options, &mut out);
         }
         GraphicsProtocol::Iterm2 => {
-            vnce::vnce_raster::protocol::iterm2::encode(image, area.width, area.height, &mut out)
+            vnce::raster::protocol::iterm2::encode(image, area.width, area.height, &mut out)
                 .ok()?;
         }
         // Protocols added later are not measured here.

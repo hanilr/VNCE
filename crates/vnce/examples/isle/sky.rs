@@ -5,8 +5,8 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use vnce::vnce_game::{Emitter, Rng, Spread};
-use vnce::vnce_raster::{BlitOptions, Canvas, Rgba};
+use vnce::game::{Emitter, Rng, Spread};
+use vnce::raster::{BlitOptions, Canvas, Rgba};
 
 use crate::art;
 use crate::island::{Island, Prop, SIZE, index};

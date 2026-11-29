@@ -1,6 +1,6 @@
 # 7. Sound
 
-Sound lives in `vnce::vnce_audio` and needs the `audio` feature:
+Sound lives in `vnce::audio` and needs the `audio` feature:
 
 ```sh
 cargo add vnce --features audio
@@ -17,7 +17,7 @@ do not all sound the same. `Melody` plays a tune from note names: `C4`, `F#3`, `
 `-` for a rest, `:2` for two beats.
 
 ```rust
-use vnce::vnce_audio::{Melody, Preset, Synth, Wave};
+use vnce::audio::{Melody, Preset, Synth, Wave};
 
 let rate = 44_100;
 let coin = Synth::preset(Preset::Coin, 0).render(rate);
@@ -54,7 +54,7 @@ the game simply stays silent.
 
 ```rust,no_run
 use std::time::Duration;
-use vnce::vnce_audio::{Audio, Group, Melody, PlayOptions, Preset, Synth, Wave};
+use vnce::audio::{Audio, Group, Melody, PlayOptions, Preset, Synth, Wave};
 
 let audio = Audio::new().ok(); // `None` without a sound device
 let rate = audio.as_ref().map_or(44_100, Audio::sample_rate);
@@ -81,7 +81,7 @@ plays.
 write a WAV file.
 
 ```rust
-use vnce::vnce_audio::{Mixer, PlayOptions, Preset, Synth};
+use vnce::audio::{Mixer, PlayOptions, Preset, Synth};
 
 let mut mixer = Mixer::new(44_100);
 let blip = Synth::preset(Preset::Blip, 0).render(44_100);

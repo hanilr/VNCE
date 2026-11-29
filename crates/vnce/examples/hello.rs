@@ -12,9 +12,9 @@
 use std::io;
 use std::time::{Duration, Instant};
 
-use vnce::vnce_core::{Cell, Color, Rect, Style};
-use vnce::vnce_term::input::{self, Event, KeyCode, KeyModifiers};
-use vnce::vnce_term::{Frame, Terminal, TerminalOptions};
+use vnce::core::{Cell, Color, Rect, Style};
+use vnce::term::input::{self, Event, KeyCode, KeyModifiers};
+use vnce::term::{Frame, Terminal, TerminalOptions};
 
 /// Time to wait for input before drawing the next frame (about 20 frames per second).
 const FRAME_TIME: Duration = Duration::from_millis(50);

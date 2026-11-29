@@ -3,7 +3,7 @@
 
 use std::f32::consts::TAU;
 
-use vnce::vnce_game::Rng;
+use vnce::game::Rng;
 
 use crate::math::{Vec3, add_scaled, direction, normalize, sub};
 use crate::models::RingKind;

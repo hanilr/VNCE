@@ -14,9 +14,9 @@ The engine separates **updates** from **frames**:
 The pattern is: remember the previous position in `update`, mix it in `render`.
 
 ```rust,no_run
-use vnce::vnce_core::Style;
-use vnce::vnce_runtime::{self, Context, Game, RunConfig};
-use vnce::vnce_term::{Frame, KeyCode};
+use vnce::core::Style;
+use vnce::runtime::{self, Context, Game, RunConfig};
+use vnce::term::{Frame, KeyCode};
 
 /// Cells per second. Cells are about twice as tall as wide, so vertical speed is halved.
 const SPEED: (f32, f32) = (24.0, 12.0);
@@ -60,10 +60,10 @@ impl Game for Walker {
     }
 }
 
-fn main() -> Result<(), vnce_runtime::RunError> {
+fn main() -> Result<(), runtime::RunError> {
     let start = (10.0, 5.0);
     let mut game = Walker { position: start, previous: start };
-    vnce_runtime::run(&mut game, RunConfig::default())
+    runtime::run(&mut game, RunConfig::default())
 }
 ```
 
@@ -100,10 +100,10 @@ picture you drew with `frame.draw_image`, exactly where pixels are known and fro
 middle of the cell elsewhere:
 
 ```rust
-use vnce::vnce_core::Rect;
-use vnce::vnce_runtime::Context;
-use vnce::vnce_term::CursorIcon;
-use vnce::vnce_term::input::MouseButton;
+use vnce::core::Rect;
+use vnce::runtime::Context;
+use vnce::term::CursorIcon;
+use vnce::term::input::MouseButton;
 
 /// In `update`: the map is a 320 × 200 picture drawn into `map_area`.
 fn mouse(ctx: &Context, map_area: Rect) {
@@ -139,8 +139,8 @@ actions to keys, mouse buttons and the wheel (`Binding::Wheel(Wheel::Up)`, for z
 the game asks about actions, and players can rebind them (chapter 6 saves them).
 
 ```rust
-use vnce::vnce_game::ActionMap;
-use vnce::vnce_term::KeyCode;
+use vnce::game::ActionMap;
+use vnce::term::KeyCode;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Action {
@@ -176,8 +176,8 @@ a name, opening a menu while paused), implement `Game::event`. It receives every
 it arrives:
 
 ```rust
-use vnce::vnce_runtime::{Context, Game};
-use vnce::vnce_term::{Event, Frame, KeyCode};
+use vnce::runtime::{Context, Game};
+use vnce::term::{Event, Frame, KeyCode};
 
 struct NameInput {
     name: String,
