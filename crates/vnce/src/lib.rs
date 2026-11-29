@@ -115,4 +115,7 @@ mod tutorial {
     mod window {}
     #[doc = include_str!("../../../docs/tutorial/12-gamepads-and-mouse-look.md")]
     mod gamepads_and_mouse_look {}
+    #[cfg(feature = "ttf")]
+    #[doc = include_str!("../../../docs/tutorial/13-every-language.md")]
+    mod every_language {}
 }
