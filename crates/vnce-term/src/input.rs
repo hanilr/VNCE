@@ -48,6 +48,30 @@ pub enum Event {
     /// A gamepad was connected or disconnected, or a button or axis changed. Only native
     /// windows send it (terminals cannot read gamepads).
     Gamepad(GamepadEvent),
+    /// Text from the input method (IME) of languages typed through one, such as Chinese,
+    /// Japanese and Korean. Only native windows send it, after the game turned the input
+    /// method on with `Context::set_ime`; in a terminal, the terminal's own input method
+    /// sends the finished text as keys or a paste.
+    Ime(ImeEvent),
+}
+
+/// An event of the input method (see [`Event::Ime`]).
+///
+/// New kinds of events may be added in later versions, so a `match` needs a `_` arm.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ImeEvent {
+    /// Text being composed, not yet part of the text: show it at the cursor (underlined,
+    /// for example). An empty text ends the composition. `cursor` is the byte range of
+    /// the input method's cursor in `text`, when it shows one.
+    Preedit {
+        /// The text being composed.
+        text: String,
+        /// The input method's cursor in `text`, as a byte range.
+        cursor: Option<(usize, usize)>,
+    },
+    /// Finished text, to insert at the cursor.
+    Commit(String),
 }
 
 /// A keyboard event.

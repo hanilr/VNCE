@@ -195,3 +195,23 @@ font takes up to a few hundred milliseconds to load.
   cell is as wide as `M` (else the most common advance) and as tall as the font's line.
 - Fonts now have wide glyphs (`Font::is_wide`): they take two cells in `measure` and
   `Canvas::text`, as in a terminal. Fonts from text art have none.
+
+### 5. Input methods (IME)
+
+- `Event::Ime(ImeEvent)` in `vnce-term`: `ImeEvent::Preedit { text, cursor }` (text being
+  composed; empty ends the composition) and `ImeEvent::Commit(text)`. Both enums are
+  `#[non_exhaustive]`, so this adds to the API without breaking it.
+- `WindowRequest::Ime(Option<Position>)` and `Context::set_ime(Option<Position>)`: the
+  window turns the input method on with its candidate window at that cell, or off.
+  It switches only when on / off changes (switching it on again can drop a composition)
+  and moves the candidate window only when the cell changes, so a game can call it
+  every frame. Terminals ignore it; their own input method sends the finished text.
+- `TextInputState` takes `Event::Ime`: composed text is drawn at the cursor, underlined,
+  without being part of the text (`preedit()`); committed text is inserted.
+  `cursor_cell()` gives the cell of the cursor from the last focused draw, for
+  `Context::set_ime`. The `scripts` example does this.
+
+Checked by unit tests (composition, commit, cursor cell, the window's request handling
+compiles against `winit`'s IME API). Typing through a real input method (for example
+the Microsoft Japanese IME) could not be done from this session; the user is asked to
+try it with `cargo run --example scripts --features window`.

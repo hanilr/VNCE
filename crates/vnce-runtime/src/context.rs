@@ -3,7 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::time::{Duration, Instant};
 
-use vnce_core::Size;
+use vnce_core::{Position, Size};
 use vnce_term::{Capabilities, GraphicsMode, TerminalInfo, WindowRequest, WindowState};
 
 use crate::config::{self, ConfigError, FpsLimit, RunConfig};
@@ -272,6 +272,15 @@ impl Context {
     /// press F11 or Alt+Enter).
     pub fn set_fullscreen(&self, fullscreen: bool) {
         self.request_window(WindowRequest::Fullscreen(fullscreen));
+    }
+
+    /// Turns the native window's input method (IME) on, with its candidate window at the
+    /// cell `Some(position)`, or off with `None` (see [`WindowRequest::Ime`]). Call it
+    /// while a text field has the focus, with the field's cursor (for example
+    /// `TextInputState::cursor_cell`), and with `None` when it loses it. Calling it again
+    /// with the same cell does nothing; terminals ignore it.
+    pub fn set_ime(&self, position: Option<Position>) {
+        self.request_window(WindowRequest::Ime(position));
     }
 
     /// Shows or hides the mouse cursor over the native window.

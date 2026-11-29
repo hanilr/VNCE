@@ -8,7 +8,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use vnce_core::{Buffer, Rect};
+use vnce_core::{Buffer, Position, Rect};
 use vnce_raster::Canvas;
 
 /// A request from the game to a native window (see [`Backend::window`]). Terminals ignore
@@ -37,6 +37,10 @@ pub enum WindowRequest {
         /// How long.
         duration: Duration,
     },
+    /// Turns the input method (IME) on, with its candidate window at the cell
+    /// `Some(position)` (where the text cursor is), or off with `None`. While it is on,
+    /// text typed through it arrives as [`Event::Ime`](crate::Event::Ime).
+    Ime(Option<Position>),
 }
 
 /// What a native window is doing now, for settings screens (see
@@ -68,7 +72,7 @@ impl WindowState {
             WindowRequest::CursorVisible(on) => self.cursor_visible = *on,
             WindowRequest::Vsync(on) => self.vsync = *on,
             WindowRequest::SmoothScaling(on) => self.smooth_scaling = *on,
-            WindowRequest::Title(_) | WindowRequest::Rumble { .. } => {}
+            WindowRequest::Title(_) | WindowRequest::Rumble { .. } | WindowRequest::Ime(_) => {}
         }
         self
     }

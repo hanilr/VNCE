@@ -10,7 +10,8 @@
 //! ```
 //!
 //! In a window, symbols the bundled font lacks come from the fonts installed on the
-//! system. Type into the field · `Esc`: quit.
+//! system, and the input method (for Chinese, Japanese, Korean, ...) opens at the field's
+//! cursor. Type into the field · `Esc`: quit.
 
 use vnce::vnce_core::{Color, Rect, Style};
 use vnce::vnce_runtime::{Context, Game, RunConfig, RunError};
@@ -59,7 +60,7 @@ impl Game for Scripts {
 
     fn update(&mut self, _ctx: &mut Context) {}
 
-    fn render(&mut self, _ctx: &Context, frame: &mut Frame<'_>) {
+    fn render(&mut self, ctx: &Context, frame: &mut Frame<'_>) {
         let area = frame.area();
         let buffer = frame.buffer_mut();
         let label = Style::new().fg(Color::Rgb(120, 200, 255));
@@ -81,6 +82,8 @@ impl Game for Scripts {
                     .title(" text "),
             )
             .render(field, buffer, &mut self.input);
+        // The field has the focus: the input method (in a window) opens at its cursor.
+        ctx.set_ime(self.input.cursor_cell());
         let help = Rect::new(2, field.bottom(), area.width.saturating_sub(4), 1);
         Paragraph::new("Esc: quit")
             .style(Style::new().fg(Color::Rgb(140, 140, 160)))

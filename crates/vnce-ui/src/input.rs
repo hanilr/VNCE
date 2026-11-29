@@ -4,8 +4,8 @@
 use std::borrow::Cow;
 
 use unicode_segmentation::UnicodeSegmentation;
-use vnce_core::{Buffer, Rect, Style};
-use vnce_term::{Event, KeyCode, KeyEvent, KeyModifiers};
+use vnce_core::{Buffer, Position, Rect, Style};
+use vnce_term::{Event, ImeEvent, KeyCode, KeyEvent, KeyModifiers};
 
 use crate::block::Block;
 use crate::paragraph::grapheme_width;
@@ -42,6 +42,10 @@ pub struct TextInputState {
     offset: usize,
     max_len: Option<usize>,
     filter: Option<fn(char) -> Option<char>>,
+    /// Text the input method is composing, shown at the cursor (not part of the text).
+    preedit: String,
+    /// The cell of the cursor when the field was last drawn with the focus.
+    cursor_cell: Option<Position>,
 }
 
 impl TextInputState {
@@ -93,6 +97,7 @@ impl TextInputState {
         }
         self.text = text;
         self.cursor = self.text.len();
+        self.preedit.clear();
         self.offset = 0;
     }
 
@@ -278,8 +283,9 @@ impl TextInputState {
         }
     }
 
-    /// Edits the field by a key event (see [`handle_key`](Self::handle_key)) or a paste.
-    /// Returns `true` if the event was used.
+    /// Edits the field by a key event (see [`handle_key`](Self::handle_key)), a paste or
+    /// text from the input method ([`Event::Ime`]: composed text is shown at the cursor,
+    /// finished text is inserted). Returns `true` if the event was used.
     pub fn handle_event(&mut self, event: &Event) -> bool {
         match event {
             Event::Key(key) => self.handle_key(key),
@@ -287,8 +293,32 @@ impl TextInputState {
                 self.insert_str(text);
                 true
             }
+            Event::Ime(ImeEvent::Preedit { text, .. }) => {
+                self.preedit.clone_from(text);
+                true
+            }
+            Event::Ime(ImeEvent::Commit(text)) => {
+                self.preedit.clear();
+                self.insert_str(text);
+                true
+            }
             _ => false,
         }
+    }
+
+    /// Text the input method is composing (empty when it is not composing); it is drawn at
+    /// the cursor, underlined, and is not part of [`text`](Self::text) yet.
+    #[must_use]
+    pub fn preedit(&self) -> &str {
+        &self.preedit
+    }
+
+    /// The cell of the cursor when the field was last drawn with the focus, or `None` if
+    /// it was not drawn with the focus or the cursor was outside it. Give it to
+    /// `Context::set_ime` so the input method's candidate window opens at the cursor.
+    #[must_use]
+    pub fn cursor_cell(&self) -> Option<Position> {
+        self.cursor_cell
     }
 }
 
@@ -391,6 +421,7 @@ impl StatefulWidget for TextInput<'_> {
     type State = TextInputState;
 
     fn render(&self, area: Rect, buffer: &mut Buffer, state: &mut TextInputState) {
+        state.cursor_cell = None;
         let mut area = area.intersection(buffer.area());
         if let Some(block) = &self.block {
             block.render(area, buffer);
@@ -402,11 +433,23 @@ impl StatefulWidget for TextInput<'_> {
         buffer.set_style(area, self.style);
         let y = area.top();
         let mask = self.mask.map(String::from);
-        let graphemes: Vec<&str> = match &mask {
+        let mut graphemes: Vec<&str> = match &mask {
             Some(mask) => state.text.graphemes(true).map(|_| mask.as_str()).collect(),
             None => state.text.graphemes(true).collect(),
         };
-        let cursor = state.cursor();
+        // Text being composed by the input method goes in at the cursor, which stays at its
+        // end.
+        let preedit: Vec<&str> = match &mask {
+            Some(mask) => state
+                .preedit
+                .graphemes(true)
+                .map(|_| mask.as_str())
+                .collect(),
+            None => state.preedit.graphemes(true).collect(),
+        };
+        let composing = state.cursor()..state.cursor() + preedit.len();
+        graphemes.splice(composing.start..composing.start, preedit);
+        let cursor = composing.end;
 
         if graphemes.is_empty() && !self.placeholder.is_empty() {
             put_str(
@@ -439,11 +482,15 @@ impl StatefulWidget for TextInput<'_> {
             if x.saturating_add(w) > area.right() {
                 break;
             }
-            let style = if self.focused && index == cursor {
+            let mut style = if self.focused && index == cursor {
+                state.cursor_cell = Some(Position::new(x, y));
                 self.cursor_style
             } else {
                 Style::new()
             };
+            if composing.contains(&index) {
+                style = style.underline();
+            }
             if grapheme_width(grapheme) == 0 {
                 buffer.set_symbol(x, y, " ", style);
             } else {
@@ -454,6 +501,7 @@ impl StatefulWidget for TextInput<'_> {
         if self.focused && cursor == graphemes.len() && x < area.right() {
             // The cursor after the text: a reversed empty cell (or the placeholder's first).
             buffer.set_style(Rect::new(x, y, 1, 1), self.cursor_style);
+            state.cursor_cell = Some(Position::new(x, y));
         }
     }
 }
@@ -599,5 +647,47 @@ mod tests {
             &mut s,
         );
         assert_eq!(rows(&buffer), ["┌────┐", "│abcd│", "└────┘"]);
+    }
+
+    #[test]
+    fn input_method_text_is_composed_then_inserted() {
+        let mut state = TextInputState::with_text("ab");
+        state.set_cursor(1);
+        let preedit = |text: &str| {
+            Event::Ime(ImeEvent::Preedit {
+                text: text.to_owned(),
+                cursor: Some((text.len(), text.len())),
+            })
+        };
+        // Composing: shown underlined at the cursor, not part of the text yet.
+        assert!(state.handle_event(&preedit("にほ")));
+        assert_eq!((state.text(), state.preedit()), ("ab", "にほ"));
+        let input = TextInput::new().focused(true);
+        let buffer = render(&input, &mut state, 8);
+        assert_eq!(rows(&buffer), ["aにほb  "]);
+        for x in [1, 3] {
+            let cell = buffer.cell(x, 0).unwrap();
+            assert!(cell.modifiers.contains(Modifiers::UNDERLINE), "{x}");
+        }
+        // The cursor (and the input method's window) is after the composed text.
+        assert_eq!(state.cursor_cell(), Some(Position::new(5, 0)));
+        assert!(
+            buffer
+                .cell(5, 0)
+                .unwrap()
+                .modifiers
+                .contains(Modifiers::REVERSE)
+        );
+        // Committed: inserted at the cursor, the composition ends.
+        assert!(state.handle_event(&Event::Ime(ImeEvent::Commit("日本".to_owned()))));
+        assert_eq!((state.text(), state.preedit()), ("a日本b", ""));
+        assert_eq!(state.cursor(), 3);
+        // An empty preedit ends a composition that was given up.
+        state.handle_event(&preedit("x"));
+        state.handle_event(&preedit(""));
+        assert_eq!(state.preedit(), "");
+        // Without the focus there is no cursor cell.
+        render(&TextInput::new().focused(false), &mut state, 8);
+        assert_eq!(state.cursor_cell(), None);
     }
 }

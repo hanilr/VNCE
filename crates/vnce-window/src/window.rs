@@ -12,18 +12,18 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use vnce_core::Size;
+use vnce_core::{Position, Size};
 use vnce_gpu::wgpu;
 use vnce_raster::{Canvas, Rgba};
 use vnce_runtime::Driver;
 use vnce_term::input::{MouseButton, MouseEvent, MouseEventKind};
 use vnce_term::{
-    Backend, Event, FrameView, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, TerminalInfo,
-    TerminalOptions, WindowRequest, WindowState,
+    Backend, Event, FrameView, ImeEvent, KeyCode, KeyEvent, KeyEventKind, KeyModifiers,
+    TerminalInfo, TerminalOptions, WindowRequest, WindowState,
 };
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
-use winit::event::{ElementState, MouseScrollDelta, WindowEvent};
+use winit::event::{ElementState, Ime, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::keyboard::{ModifiersState, PhysicalKey};
 use winit::platform::pump_events::EventLoopExtPumpEvents;
@@ -116,6 +116,8 @@ struct State {
     /// The keys sent for each physical key held down, so its release releases them (the
     /// characters a press typed can differ from the key, as `é` from a dead key and `e`).
     held: HashMap<PhysicalKey, Vec<KeyCode>>,
+    /// The cell of the input method's candidate window while it is on.
+    ime: Option<Position>,
     /// The mouse in cells, and the buttons held.
     mouse: Option<(u16, u16)>,
     buttons: [bool; 3],
@@ -177,6 +179,25 @@ impl State {
         }
     }
 
+    /// Turns the input method on at the cell `position` or off. It is switched only when
+    /// that changes (switching it on again can drop the text being composed), and the
+    /// candidate window is moved only when the cell changes.
+    fn set_ime(&mut self, position: Option<Position>) {
+        if self.ime.is_some() != position.is_some() {
+            self.window.set_ime_allowed(position.is_some());
+        }
+        if let Some(cell) = position.filter(|&p| self.ime != Some(p)) {
+            let (cw, ch) = self.layout.cell;
+            let x = self.layout.offset.0 + u32::from(cell.x) * cw;
+            let y = self.layout.offset.1 + u32::from(cell.y) * ch;
+            self.window.set_ime_cursor_area(
+                winit::dpi::PhysicalPosition::new(x, y),
+                winit::dpi::PhysicalSize::new(cw, ch),
+            );
+        }
+        self.ime = position;
+    }
+
     /// Carries out a game's request.
     fn request(&mut self, request: &WindowRequest) {
         match request {
@@ -202,6 +223,7 @@ impl State {
             WindowRequest::Rumble { strength, duration } => {
                 self.pads.rumble(*strength, *duration);
             }
+            WindowRequest::Ime(position) => self.set_ime(*position),
             // Later kinds of requests are not known to this window.
             _ => {}
         }
@@ -243,6 +265,13 @@ impl State {
                         .push_back(Event::Resize(Size::new(self.grid.0, self.grid.1)));
                 }
             }
+            WindowEvent::Ime(ime) => match ime {
+                Ime::Preedit(text, cursor) => self
+                    .events
+                    .push_back(Event::Ime(ImeEvent::Preedit { text, cursor })),
+                Ime::Commit(text) => self.events.push_back(Event::Ime(ImeEvent::Commit(text))),
+                Ime::Enabled | Ime::Disabled => {}
+            },
             WindowEvent::Focused(true) => self.events.push_back(Event::FocusGained),
             WindowEvent::Focused(false) => self.events.push_back(Event::FocusLost),
             WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
@@ -709,6 +738,7 @@ fn gpu_state(window: &Arc<Window>, options: &WindowOptions) -> Result<State, Str
         events: VecDeque::new(),
         modifiers: ModifiersState::empty(),
         held: HashMap::new(),
+        ime: None,
         mouse: None,
         buttons: [false; 3],
         presented: 0,
