@@ -11,6 +11,11 @@ static SHARED: Mutex<Option<Gpu>> = Mutex::new(None);
 /// directly (see [`Gpu::presents`]).
 static PRESENTING: Mutex<Option<wgpu::Device>> = Mutex::new(None);
 
+/// Held while a GPU is being created, so threads that ask at the same time wait for it
+/// and share it instead of creating several devices at once (which crashed the software
+/// Vulkan driver lavapipe once on the CI, with tests running in parallel).
+static CREATING: Mutex<()> = Mutex::new(());
+
 /// Which GPU to prefer on machines with more than one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Power {
@@ -161,6 +166,13 @@ impl Gpu {
     /// fall back to CPU rendering) and [`GpuError::Device`] when the device cannot be
     /// created.
     pub fn new(options: GpuOptions) -> Result<Self, GpuError> {
+        if let Some(shared) = Self::shared() {
+            return Ok(shared);
+        }
+        let _creating = CREATING
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // Another thread may have created it while this one waited.
         if let Some(shared) = Self::shared() {
             return Ok(shared);
         }

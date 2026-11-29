@@ -148,3 +148,20 @@ fn one_device_per_process_and_textures_shown_directly_in_a_window() {
         .unwrap();
     assert_eq!(*counts.lock().unwrap(), (1, 1));
 }
+
+/// Threads that ask for a GPU at the same time share one device (creating several at once
+/// once crashed the software Vulkan driver on the CI).
+#[test]
+fn threads_asking_at_once_share_one_gpu() {
+    let Some(first) = gpu() else { return };
+    let gpus: Vec<vnce_gpu::Gpu> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..8)
+            .map(|_| scope.spawn(|| vnce_gpu::Gpu::new(vnce_gpu::GpuOptions::default())))
+            .collect();
+        handles
+            .into_iter()
+            .map(|handle| handle.join().expect("no panic").expect("a GPU"))
+            .collect()
+    });
+    assert!(gpus.iter().all(|gpu| gpu.device() == first.device()));
+}
