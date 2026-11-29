@@ -62,7 +62,26 @@ cargo build --release --features window
 The GPU drivers are found at run time (Vulkan, DX12, Metal or OpenGL); without a GPU,
 games with a CPU renderer still run.
 
-## 4. Controllers and window settings
+## 4. Assets
+
+Load pictures, sounds and levels through `vnce_assets` and choose how they travel with the
+game; the game code stays the same:
+
+- **A pack next to the game:** `Assets::discover("assets")` reads the folder `assets`
+  while the game is developed and `assets.pack` next to the executable once it is
+  shipped. Write the pack with `PackWriter` (or `cargo run --example pack -- assets
+  assets.pack` in the vnce repository) and ship it beside the `.exe`, inside the app
+  bundle's `MacOS` folder or in the tarball.
+- **In the binary:** one file to ship. Add `vnce-assets` to `[build-dependencies]`, call
+  `vnce_assets::build::embed_folder("assets")` in `build.rs` and open the assets with
+  `vnce_assets::embed!()`. Large assets make every build slower; prefer a pack for big
+  games.
+
+`VNCE_ASSETS=<folder or pack>` points a built game at other assets, for example to try a
+pack before shipping it. Hot reload is on in debug builds only, so a release never looks
+at the disk again after loading an asset.
+
+## 5. Controllers and window settings
 
 In a window, gamepads work out of the box (`gilrs`: XInput and Windows.Gaming.Input on
 Windows, evdev on Linux, macOS game controllers). They arrive as `Event::Gamepad`, and
@@ -109,14 +128,14 @@ Settings screens can offer the window's switches: `ctx.set_fullscreen`,
 does (`None` in a terminal, where these requests are ignored). Save fullscreen and vsync
 and restore them at start, as Isle and Glide do.
 
-## 5. Save files and settings
+## 6. Save files and settings
 
 `SaveFile::open("game")` stores settings and progress in the user's data folder
 (`%APPDATA%\game`, `~/Library/Application Support/game`, `~/.local/share/game`). Store
 the display method under a key of its own for the window (see the examples'
 `display_key`), so a terminal's choice does not carry over to the window.
 
-## 6. Licenses
+## 7. Licenses
 
 For the engine itself, a credit that players can see is enough: say that the game was
 made with VNCE (for example "Made with VNCE" in the credits, on the title screen, on the
@@ -128,7 +147,7 @@ A game built with the `window` feature also contains the JetBrains Mono font: in
 `crates/vnce-window/fonts/OFL.txt` (SIL Open Font License 1.1). The font may be shipped
 and sold with the game; it may not be sold on its own.
 
-## 7. Check before releasing
+## 8. Check before releasing
 
 - Run the game in a window at several sizes and in fullscreen, on each platform, with
   the keyboard and with a controller.

@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Assets and sounds (Phase 23): the new crate `vnce-assets` (`vnce_assets`, feature
+  `assets` of `vnce`, on by default). `Assets` loads pictures, sounds (feature `audio`)
+  and text by name once and shares them; `AssetError` says which asset failed, where it
+  came from and why.
+- Asset sources: a folder (`Assets::folder`), a pack file (`Assets::open_pack`,
+  `Assets::from_pack`) and a pack in the binary (`embed!` with `build::embed_folder` in a
+  build script); `Assets::discover` takes `VNCE_ASSETS`, then a folder or a pack in the
+  working directory or next to the executable. `PackWriter` writes packs (deflated when
+  smaller, CRC-32 checked, the same bytes for the same files).
+- Hot reload: `Assets::reload_changed` loads again the files changed in the folder (on by
+  default in debug builds) and reports them in `Reloaded`; a file that fails to load
+  keeps the old asset.
+- QOI pictures: `Canvas::from_qoi` and `Canvas::to_qoi`, without a dependency.
+- Examples `assets` (a room whose files reload while it runs, from a folder or a pack) and
+  `pack` (packs a folder). Relay's engine page in the archive and the Prism Hall's sprite
+  are assets now.
+
+### Changed
+
+- `vnce_raster::ImageError` is available without the `png` feature.
+
 ## [0.3.2] - 2026-11-29
 
 ### Added

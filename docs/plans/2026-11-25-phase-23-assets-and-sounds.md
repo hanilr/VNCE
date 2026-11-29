@@ -1,9 +1,9 @@
 # Plan: Phase 23 — Assets and sounds
 
 **Date:** 2026-11-25
-**Status:** In progress since 2026-11-29 (the user asked on 2026-11-25 for support for
-adding assets and sounds to the library; the plan details below, step 1, were approved
-as a whole on 2026-11-29)
+**Status:** Done on 2026-11-29 (the user asked on 2026-11-25 for support for adding
+assets and sounds to the library; the plan details below, step 1, were approved as a
+whole on 2026-11-29)
 
 ## Goal
 
@@ -119,3 +119,32 @@ developing without restarting.
    a showcase on the store.
 6. Docs: README, ARCHITECTURE, a shipping section (assets in a release), changelog,
    closing this plan.
+
+## Results
+
+- **Step 2** (fbb1a1e): `vnce-assets` with the folder source, `Assets` (`image`, `text`,
+  `bytes`, `names`, `contains`, `clear`), `AssetError` / `Reason`. Letter case counts in a
+  folder too (each part of a name is matched against the folder's entries), so a game
+  that works from its folder on Windows works from a pack. `vnce_raster::ImageError` is
+  now available without the `png` feature, so the store builds without PNG.
+- **Step 3** (23095a2): the pack format as planned, `PackWriter` (`add`, `add_folder`,
+  `store_only`, `to_bytes`, `write`), `Assets::open_pack` / `from_pack` / `embedded`,
+  `embed!`, `build::embed_folder` / `embed_folder_as`, `Assets::discover`, the example
+  `pack`. Broken packs (magic, version, flags, counts, bounds, duplicate or hidden names)
+  are refused when opened; damaged data fails its CRC-32 when read.
+- **Step 4** (d546f00): hot reload by polling the time and size of loaded files;
+  `Reloaded` lists the names reloaded and the errors. The size is compared too because
+  some file systems keep times coarsely.
+- **Step 5** (cd977fb, 5d27004): QOI in `vnce-raster` (decoder and encoder; the example
+  files were written by an independent Python encoder and the Rust encoder gives the same
+  bytes); sounds in the store with the `audio` feature (it does not turn on audio
+  output). The example `assets` (QOI hero, PNG tiles, text level and message, WAV step;
+  hot reload; `P` switches between the folder and a pack made in memory). Relay's
+  archive page "The engine" is `examples/relay/assets/archive/engine.txt` (reloads while
+  the game runs) and the Prism Hall's sprite is `sprites/smile.qoi`; without the folder,
+  Relay builds a pack in memory from the same files compiled in.
+- **Step 6**: README, ARCHITECTURE (crate table, an Assets section, roadmap), the
+  shipping guide (a new section 4, Assets), a tutorial section ("Art from files" in
+  chapter 4), the changelog.
+
+Not done, as planned: music streaming (sounds are decoded fully, as before) and JPEG.

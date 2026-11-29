@@ -25,11 +25,12 @@ The engine is **cross-platform** and targets:
 | `vnce-core`    | `vnce_core`    | Geometry, color, style, cell and buffer types; vector math and a camera. | Phase 1, 19 |
 | `vnce-term`    | `vnce_term`    | Terminal output, double-buffered rendering, input, queries, images.  | Phase 1, 4 |
 | `vnce-runtime` | `vnce_runtime` | Fixed-timestep game loop, frame limiting, input state, `Game`.       | Phase 2    |
-| `vnce-raster`  | `vnce_raster`  | Pixel canvas, CPU rasterizer, bitmap fonts, pixel-to-cell modes.     | Phase 3    |
+| `vnce-raster`  | `vnce_raster`  | Pixel canvas, CPU rasterizer, bitmap fonts, pixel-to-cell modes, PNG and QOI. | Phase 3, 23 |
 | `vnce-gpu`     | `vnce_gpu`     | `wgpu` offscreen rendering, readback, shader and mesh helpers.       | Phase 5    |
 | `vnce-ui`      | `vnce_ui`      | A small set of widgets for games and graphics applications.          | Phase 6    |
 | `vnce-game`    | `vnce_game`    | Key bindings, collision, sprites, tile maps, camera, scenes, timers, tweens, particles, path finding, random numbers, save files. | Phase 8, 11, 19 |
 | `vnce-audio`   | `vnce_audio`   | Mixer, WAV / OGG decoding, sound synthesis, playback with `cpal`.    | Phase 9    |
+| `vnce-assets`  | `vnce_assets`  | Pictures, sounds and text by name from a folder, a pack or the binary; hot reload. | Phase 23 |
 | `vnce-window`  | `vnce_window`  | Native window: cells and images drawn with `wgpu`, `winit` events.   | Phase 18   |
 | `vnce`         | `vnce`         | Public facade; re-exports the crates above behind feature flags.     | Phase 1    |
 
@@ -284,6 +285,30 @@ development files):
   pitch jump, vibrato, low-pass) with seeded presets; `Melody` renders tunes from note
   names for seamless music loops.
 
+### Assets
+
+`vnce_assets` (feature `assets` of `vnce`, on by default; no dependency besides
+`miniz_oxide`, which `vnce_raster` already uses):
+
+- `Assets`: a store that loads an asset the first time it is asked for and shares it
+  (`Arc<Canvas>`, `Sound`, `Arc<str>`, `Arc<[u8]>`). Names are paths under the asset root
+  with `/`; the extension may be left out (`image` tries `.png`, `.qoi`; `sound` `.wav`,
+  `.ogg`; `text` `.txt`). Letter case counts on every system and hidden files are not
+  assets, so a folder and a pack of it give the same assets. `AssetError` names the asset,
+  its file and the reason.
+- Sources: a folder; a pack file read into memory; a pack in the binary (`embed!` reads
+  what `build::embed_folder` wrote into `OUT_DIR`, without a copy). `Assets::discover`
+  takes `VNCE_ASSETS`, then the folder or `.pack` in the working directory, then next to
+  the executable.
+- The pack format: a header, a sorted index (name, offset, sizes, CRC-32, deflated or not)
+  and the data; `PackWriter` deflates each file and keeps the result only when it is
+  smaller, and gives the same bytes for the same files.
+- Hot reload polls the time and size of the files loaded from a folder (every 250 ms at
+  most, on by default in debug builds) instead of watching them with a dependency; a file
+  that fails to load keeps the old asset and is tried again when it changes again.
+- QOI pictures are decoded and encoded by `vnce_raster` itself (`Canvas::from_qoi`,
+  `Canvas::to_qoi`).
+
 ### Runtime
 
 A game loop with a fixed timestep, frame pacing and input dispatch:
@@ -388,7 +413,7 @@ an `FpsOverlay` for debugging.
    [`plans/2026-11-25-phase-21-docs-and-publishing.md`](plans/2026-11-25-phase-21-docs-and-publishing.md).)
 22. **Phase 22:** Text in every language — see
    [`plans/2026-11-25-phase-22-every-language.md`](plans/2026-11-25-phase-22-every-language.md).
-23. **Phase 23 (planned):** Assets and sounds — see
+23. **Phase 23:** Assets and sounds — see
    [`plans/2026-11-25-phase-23-assets-and-sounds.md`](plans/2026-11-25-phase-23-assets-and-sounds.md).
 24. **Phase 24 (planned):** Mobile platforms (Android and iOS) — see
    [`plans/2026-11-25-phase-24-mobile.md`](plans/2026-11-25-phase-24-mobile.md).

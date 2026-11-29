@@ -11,12 +11,13 @@ terminal, rendered on the **CPU** or the **GPU**.
 
 It is part of the **Variation** ecosystem.
 
-> **Status:** early development, version 0.3 (Phase 22: core types, terminal layer, game
+> **Status:** early development, version 0.3 (Phase 23: core types, terminal layer, game
 > loop, pixel graphics, terminal graphics protocols, GPU rendering with light and fog,
 > widgets, game building blocks, audio, a tutorial, an optimization pass, the showcase
 > games Relay, Isle and Glide, a native window backend, a game toolkit with math, tweens,
 > particles and path finding, gamepads with window control, a second optimization pass,
-> and text in every language). The API is not stable yet.
+> text in every language, and assets by name with packs and hot reload). The API is not
+> stable yet.
 
 ## Usage
 
@@ -55,6 +56,13 @@ Only the parts of an image that changed are sent again, so moving sprites stay c
 tmux, Sixel works when tmux draws it (tmux 3.4 or newer built with Sixel), and Kitty
 images work with `set -g allow-passthrough on` in the tmux configuration; without it,
 starting takes about 300 ms longer while the query waits for the outer terminal.
+
+For assets, `vnce_assets::Assets` loads pictures (PNG, QOI), sounds (WAV, OGG, with the
+`audio` feature) and text by name, once, and shares them: `assets.image("hero")` finds
+`hero.png` or `hero.qoi`. The same game reads them from a folder while it is developed
+(with hot reload: files changed on disk load again while it runs), from a pack file next to
+it, or from the binary itself (`vnce_assets::embed!()` with a build script), and
+`Assets::discover("assets")` picks the folder or the pack without code changes.
 
 For GPU rendering, enable the `gpu` feature (`vnce = { version = "0.3",
 features = ["gpu"] }`): `vnce_gpu` renders with `wgpu` (Vulkan, DX12, Metal or OpenGL, with a
@@ -104,6 +112,8 @@ cargo run --example hello             # styles, colors, Unicode, input events
 cargo run --example stars             # a small game: arrows/WASD, +/- to change the FPS
 cargo run --example ui                # widgets: menu, tabs, table, text field, slider, mouse
 cargo run --example scripts           # text in every language; add --features window for the window
+cargo run --example assets            # assets by name: edit examples/assets/files while it runs
+cargo run --example pack -- crates/vnce/examples/assets/files game.pack   # pack a folder
 cargo run --release --example platformer   # a small platformer: arrows/WASD, Space, P
 cargo run --release --example platformer --features audio   # … with sound and music
 cargo run --release --example sfx --features audio          # sound effect workshop
@@ -132,6 +142,8 @@ Environment overrides:
   off by one) or `exact` (the reference result, slower) for scaling images to their area.
 - `VNCE_GPU_BACKEND`: `vulkan`, `dx12`, `metal` or `gl` (comma-separated list).
 - `VNCE_GPU_POWER`: `high` (fastest GPU, default) or `low` (most power-efficient GPU).
+- `VNCE_ASSETS`: a folder or a pack file that `Assets::discover` reads instead of the
+  game's own assets.
 - `VNCE_TERMINAL`: `1` keeps a game built with the `window` feature in the terminal (like
   `--terminal`).
 - `VNCE_WINDOW_SCREENSHOT`: a `.png` path; the window saves one frame there (frame 30, or
@@ -174,6 +186,7 @@ cargo fmt --all --check
 | `crates/vnce-ui/`         | Widgets (`vnce_ui`).                          |
 | `crates/vnce-game/`       | Game building blocks (`vnce_game`).           |
 | `crates/vnce-audio/`      | Sound (`vnce_audio`).                         |
+| `crates/vnce-assets/`     | Assets by name, packs, hot reload (`vnce_assets`). |
 | `crates/vnce-window/`     | Native window (`vnce_window`).                |
 | `tools/gen-block-tables/` | Generates block-character tables.             |
 | `docs/ARCHITECTURE.md`    | High-level design.                            |

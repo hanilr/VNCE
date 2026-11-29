@@ -35,6 +35,41 @@ world.blit(&hero, 4, 5, options);
 `BlitOptions` also has `flip_y`, `opacity` (fading, blinking) and `color_key` (one color
 treated as transparent, for images without alpha).
 
+## Art from files
+
+Larger art is easier to draw in a paint program. `vnce_assets` loads pictures (PNG or
+QOI), sounds and text by name and shares them; the same game reads them from a folder
+while you work on it and from a pack file (or from the program itself) when you ship it:
+
+```rust
+use vnce::vnce_assets::{Assets, PackWriter};
+use vnce::vnce_raster::{Canvas, Rgba};
+
+// A game keeps its files in a folder: `Assets::discover("assets")` reads `assets/`, or
+// `assets.pack` next to the program once it is shipped. Here a pack made in memory
+// stands in for the folder.
+let mut pack = PackWriter::new();
+pack.add("hero.qoi", Canvas::filled(8, 8, Rgba::rgb(60, 140, 230)).to_qoi()?)?;
+pack.add("levels/1.txt", b"#####
+#@..#
+#####".to_vec())?;
+let mut assets = Assets::from_pack(pack.to_bytes())?;
+
+let hero = assets.image("hero")?; // hero.png or hero.qoi
+let level = assets.text("levels/1")?; // levels/1.txt
+assert_eq!((hero.width(), level.lines().count()), (8, 3));
+
+// Once a frame, in `update`: files changed on disk load again (in debug builds), so art
+// and levels can be tuned while the game runs.
+let reloaded = assets.reload_changed();
+if reloaded.contains("hero") {
+    // Ask the store again for the new picture.
+}
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+
+`cargo run --example assets` shows it with real files: edit them while it runs.
+
 ## Sprite sheets
 
 A `SpriteSheet` holds the frames of an animation: from one image cut into a grid
