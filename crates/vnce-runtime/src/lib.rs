@@ -34,6 +34,8 @@
 //! # Ok::<(), vnce_runtime::RunError>(())
 //! ```
 //!
+//! Games usually use it through the [`vnce`](https://docs.rs/vnce) crate, as `vnce::runtime`.
+//!
 //! This crate is part of the **Variation** ecosystem.
 
 pub mod config;

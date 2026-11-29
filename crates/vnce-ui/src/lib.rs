@@ -30,6 +30,8 @@
 //! On phones and tablets, [`TouchControls`] draws a d-pad and buttons over the game and
 //! turns the fingers on them into a gamepad's buttons.
 //!
+//! Games usually use it through the [`vnce`](https://docs.rs/vnce) crate, as `vnce::ui`.
+//!
 //! This crate is part of the **Variation** ecosystem.
 
 pub mod block;

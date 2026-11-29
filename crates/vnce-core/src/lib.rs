@@ -9,6 +9,8 @@
 //! - [`buffer`]: a grid of cells ([`Buffer`]) with Unicode-aware writing and diffing.
 //! - [`math`]: vectors, a 4×4 matrix and a perspective camera for 2D and 3D games.
 //!
+//! Games usually use it through the [`vnce`](https://docs.rs/vnce) crate, as `vnce::core`.
+//!
 //! This crate is part of the **Variation** ecosystem.
 
 pub mod buffer;

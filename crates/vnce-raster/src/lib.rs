@@ -16,6 +16,8 @@
 //! All drawing functions take signed coordinates; anything outside the canvas or the clip
 //! rectangle is ignored, so shapes can safely be partly or completely off-screen.
 //!
+//! Games usually use it through the [`vnce`](https://docs.rs/vnce) crate, as `vnce::raster`.
+//!
 //! This crate is part of the **Variation** ecosystem.
 
 // docs.rs shows which feature each item needs.

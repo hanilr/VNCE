@@ -46,6 +46,8 @@
 //!
 //! The bundled font is `JetBrains Mono` (SIL Open Font License 1.1, see `fonts/OFL.txt`).
 //!
+//! Games usually use it through the [`vnce`](https://docs.rs/vnce) crate, as `vnce::window`.
+//!
 //! This crate is part of the **Variation** ecosystem.
 
 // docs.rs shows which feature each item needs.

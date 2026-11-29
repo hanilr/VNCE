@@ -97,7 +97,7 @@ impl Scene<Shared> for Pause {
 
 fn main() -> Result<(), runtime::RunError> {
     let mut game = SceneStack::new(Title, Shared { best: 0 });
-    runtime::run(&mut game, RunConfig::default())
+    vnce::run(&mut game, RunConfig::default())
 }
 ```
 

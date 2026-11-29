@@ -7,7 +7,7 @@ DirectX 12 or OpenGL):
 
 ```toml
 [dependencies]
-vnce = { version = "0.6", features = ["gpu"] }
+vnce = { version = "1", features = ["gpu"] }
 ```
 
 The GPU draws into a **render target**, an image that lives on the graphics card. In a

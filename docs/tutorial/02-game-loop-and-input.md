@@ -63,7 +63,7 @@ impl Game for Walker {
 fn main() -> Result<(), runtime::RunError> {
     let start = (10.0, 5.0);
     let mut game = Walker { position: start, previous: start };
-    runtime::run(&mut game, RunConfig::default())
+    vnce::run(&mut game, RunConfig::default())
 }
 ```
 

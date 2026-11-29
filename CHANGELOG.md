@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+The road to a stable 1.0.0 (Phase 29): the public API was reviewed once so that it can
+follow Semantic Versioning from 1.0.0 on.
+
+### Added
+
+- `docs/STABILITY.md`: what SemVer covers from 1.0.0 on (and what it does not), the
+  minimum Rust version policy and the tested platforms. CI checks every change with
+  `cargo-semver-checks` against the last release.
+- `vnce::prelude`, `Backend`, `Backends` and `DeviceKind` in `vnce_gpu`, `with_*` builder
+  methods on option structs, `Fog::new`, `kitty::Placement::new`, `KeyEvent::new`,
+  `FrameView::new`, `GamepadId::new` / `get` (see below).
+- docs.rs documents every optional feature and shows which feature an item needs.
+- The README, the front page, the tutorial, the shipping guide and every crate's front
+  page use the short paths and the prelude; each crate's page says which `vnce` module it
+  is.
+
 ### Changed (breaking)
 
 - Fewer internals in the public API (Phase 29, the road to 1.0.0): the modules

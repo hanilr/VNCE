@@ -45,11 +45,16 @@ cd my-game
 cargo add vnce
 ```
 
-`vnce` re-exports every part of the engine: `vnce::runtime` (the game loop),
-`vnce::raster` (pixels), `vnce::game` (game building blocks), `vnce::ui`
-(widgets) and, with features, `vnce::audio` (`audio`), `vnce::gpu` (`gpu`) and
+`use vnce::prelude::*` brings in what almost every game uses. Every part of the engine is
+a module of `vnce`: `vnce::core` (colors, styles, geometry, math), `vnce::term` (frames
+and input events), `vnce::runtime` (the game loop), `vnce::raster` (pixels),
+`vnce::game` (game building blocks), `vnce::ui` (widgets), `vnce::assets` (assets by
+name) and, with features, `vnce::audio` (`audio`), `vnce::gpu` (`gpu`) and
 `vnce::window` (`window`, a native window for releases, see
 [Shipping a game](../SHIPPING-GAMES.md)).
+
+The API is stable from 1.0 on: code from this tutorial keeps building with every 1.x
+version ([Stability](../STABILITY.md)).
 
 The finished examples in the repository show everything together:
 

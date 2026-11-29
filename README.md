@@ -19,100 +19,104 @@ overview, the showcases and every example.
 </p>
 <p align="center"><em>The showcases: Glide (3D), Isle (2.5D) and Relay (2D).</em></p>
 
-> **Status:** early development, version 0.6 (Phase 28: core types, terminal layer, game
-> loop, pixel graphics, terminal graphics protocols, GPU rendering with light and fog,
-> widgets, game building blocks, audio, a tutorial, an optimization pass, the showcase
-> games Relay, Isle and Glide, a native window backend, a game toolkit with math, tweens,
-> particles and path finding, gamepads with window control, a second optimization pass,
-> text in every language, assets by name with packs and hot reload, cleaner sound
-> resampling, the VNCE icon, a precise mouse, and Android with touch controls). The API
-> is not stable yet.
+> **Status:** stable. From version 1.0 on, the API follows Semantic Versioning: a game
+> written for 1.0 builds with every later 1.x version (see
+> [`docs/STABILITY.md`](docs/STABILITY.md)).
 
 ## Usage
 
 ```toml
 [dependencies]
-vnce = "0.6"
+vnce = "1"
 ```
 
 ```rust,no_run
-use vnce::core::{Color, Style};
-use vnce::term::Terminal;
+use vnce::prelude::*;
 
-fn main() -> std::io::Result<()> {
-    let mut terminal = Terminal::enter()?;
-    terminal.draw(|frame| {
-        frame
-            .buffer_mut()
-            .set_string(0, 0, "Hello!", Style::new().fg(Color::Green).bold());
-    })?;
-    Ok(())
+struct Hello;
+
+impl Game for Hello {
+    fn update(&mut self, ctx: &mut Context) {
+        if ctx.input().was_pressed(KeyCode::Char('q')) {
+            ctx.quit();
+        }
+    }
+
+    fn render(&mut self, _ctx: &Context, frame: &mut Frame<'_>) {
+        let style = Style::new().fg(Color::Green).bold();
+        frame.buffer_mut().set_string(0, 0, "Hello! (q quits)", style);
+    }
+}
+
+fn main() -> Result<(), RunError> {
+    vnce::run(&mut Hello, RunConfig::default())
 }
 ```
-
-For games, implement `vnce_runtime::Game` and call `vnce_runtime::run`: updates run at a fixed
-rate, frames at a configurable limit, and `ctx.input()` tells which keys are held down.
-
-For pixel graphics, draw on a `vnce_raster::Canvas` (lines, shapes, triangles, sprites, PNG
-images) and convert it into cells with `canvas.render(buffer, area, mode, &options)`. Text
-goes into pixels with `canvas.text(Font::builtin(), x, y, "SCORE", color)`.
-`PixelMode::detect` picks a mode that works on the current terminal.
-
-For real pixels, call `frame.draw_image(area, &canvas)`: it uses the Kitty, Sixel or iTerm2
-graphics protocol when the terminal supports one (detected automatically) and falls back
-to cells everywhere else.
-Only the parts of an image that changed are sent again, so moving sprites stay cheap. Inside
-tmux, Sixel works when tmux draws it (tmux 3.4 or newer built with Sixel), and Kitty
-images work with `set -g allow-passthrough on` in the tmux configuration; without it,
-starting takes about 300 ms longer while the query waits for the outer terminal.
-
-For assets, `vnce_assets::Assets` loads pictures (PNG, QOI), sounds (WAV, OGG, with the
-`audio` feature) and text by name, once, and shares them: `assets.image("hero")` finds
-`hero.png` or `hero.qoi`. The same game reads them from a folder while it is developed
-(with hot reload: files changed on disk load again while it runs), from a pack file next to
-it, or from the binary itself (`vnce_assets::embed!()` with a build script), and
-`Assets::discover("assets")` picks the folder or the pack without code changes.
-
-For GPU rendering, enable the `gpu` feature (`vnce = { version = "0.6",
-features = ["gpu"] }`): `vnce_gpu` renders with `wgpu` (Vulkan, DX12, Metal or OpenGL, with a
-software fallback) into a `RenderTarget` that is read back into a canvas and shown like any
-other image. It comes with a full-screen shader helper (`ShaderQuad`) and a 3D mesh renderer
-(`MeshRenderer`, with sun and ambient light and distance fog).
-
-To release a game, enable the `window` feature: `vnce::run` then opens the same game in its
-own native window (`winit` and `wgpu`), with cells drawn on the GPU from the bundled
-JetBrains Mono font, images in real pixels, GPU pictures shown without a readback,
-gamepads (with rumble), F11 / Alt+Enter for fullscreen and window settings the game can
-change (fullscreen, vsync, cursor, sharp or smooth scaling); the window shows the VNCE
-icon until the game sets its own. `--terminal` keeps the terminal. See
-[`docs/SHIPPING-GAMES.md`](docs/SHIPPING-GAMES.md).
-
-For interfaces, `vnce_ui` (feature `ui`, on by default) has a small set of widgets: `Layout`,
-`Paragraph` (wrapping, alignment, `…`), `Block` (borders and titles), `Gauge`, `List` (menus),
-`Table`, `Tabs`, `TextInput` (names and codes), `Slider`, `Checkbox`, `Button`,
-`FpsOverlay` and `Clear` (popups), with mouse hit testing and hover styles. They draw into
-`frame.buffer_mut()` next to pixel graphics.
-
-For games, `vnce_game` (feature `game`, on by default) has key bindings (`ActionMap`),
-collision (`Aabb`, `move_and_collide` through solid tiles, `SpatialGrid`), sprite sheets
-and animation, tile maps loaded from text, a following `Camera`, scenes (`SceneStack`:
-title, play, pause …), timers, easing and tweens, particles (`Emitter`), A* path finding
-(`Pathfinder`), a seeded random generator (`Rng`) and save files (`SaveFile`) for best
-scores, settings and key bindings. `vnce_core::math` has vectors, a 4×4 matrix and a
-perspective camera for 3D on the CPU or the GPU.
-
-For sound, enable the `audio` feature: `vnce_audio` mixes sounds (volume, pan, speed,
-looping, fades, music and effects groups), decodes WAV (and OGG Vorbis with the `ogg`
-feature), generates retro sound effects and tunes in code (`Synth`, `Preset`, `Melody`)
-and plays them on the default device with `cpal`. Without a device, games stay silent
-instead of failing. On Linux the `audio` feature needs the ALSA development files
-(`libasound2-dev` on Debian / Ubuntu, `alsa-lib-devel` on Fedora), and the `window`
-feature the udev ones for gamepads (`libudev-dev` on Debian / Ubuntu, `systemd-devel` on
-Fedora).
 
 New to the engine? The [tutorial](docs/tutorial/README.md) builds a game step by step,
 from the first window to sprites, tile maps, scenes, saving and sound, then the GPU, 3D,
 a game in its own window, gamepads and text in every language.
+
+## What is in it
+
+`use vnce::prelude::*` brings in what almost every game uses. Everything else is in one
+module per part of the engine:
+
+- **The game loop** (`vnce::runtime`): implement `Game` and call `vnce::run`. Updates run
+  at a fixed rate, frames at a configurable limit, and `ctx.input()` tells which keys,
+  buttons and gamepad sticks are held down.
+- **Cells and text** (`vnce::core`, `vnce::term`): a double-buffered terminal that only
+  sends the cells that changed, colors lowered to what the terminal supports, Unicode
+  with wide characters, keyboard, mouse, paste and focus events.
+- **Pixel graphics** (`vnce::raster`): draw on a `Canvas` (lines, shapes, triangles,
+  sprites, PNG and QOI images, text with `canvas.text(Font::builtin(), x, y, "SCORE",
+  color)`) and turn it into cells with `canvas.render(buffer, area, mode, &options)`;
+  `PixelMode::detect` picks a mode that works on the current terminal.
+- **Real pixels:** `frame.draw_image(area, &canvas)` uses the Kitty, Sixel or iTerm2
+  graphics protocol when the terminal supports one (detected automatically) and falls
+  back to cells everywhere else. Only the parts of an image that changed are sent again,
+  so moving sprites stay cheap. Inside tmux, Sixel works when tmux draws it (tmux 3.4 or
+  newer built with Sixel), and Kitty images work with `set -g allow-passthrough on`;
+  without it, starting takes about 300 ms longer while the query waits for the outer
+  terminal.
+- **Widgets** (`vnce::ui`, feature `ui`, on by default): `Layout`, `Paragraph` (wrapping,
+  alignment, `…`), `Block` (borders and titles), `Gauge`, `List` (menus), `Table`,
+  `Tabs`, `TextInput` (names and codes), `Slider`, `Checkbox`, `Button`, `FpsOverlay`,
+  `Clear` (popups) and `TouchControls`, with mouse hit testing and hover styles. They
+  draw into `frame.buffer_mut()` next to pixel graphics.
+- **Game building blocks** (`vnce::game`, feature `game`, on by default): key bindings
+  (`ActionMap`), collision (`Aabb`, `move_and_collide` through solid tiles,
+  `SpatialGrid`), sprite sheets and animation, tile maps loaded from text, a following
+  `Camera`, scenes (`SceneStack`: title, play, pause …), timers, easing and tweens,
+  particles (`Emitter`), A* path finding (`Pathfinder`), a seeded random generator
+  (`Rng`) and save files (`SaveFile`) for best scores, settings and key bindings.
+  `vnce::core::math` has vectors, a 4×4 matrix and a perspective camera (`Camera3d`) for
+  3D on the CPU or the GPU.
+- **Assets** (`vnce::assets`, feature `assets`, on by default): `Assets` loads pictures
+  (PNG, QOI), sounds (WAV, OGG, with the `audio` feature) and text by name, once, and
+  shares them: `assets.image("hero")` finds `hero.png` or `hero.qoi`. The same game reads
+  them from a folder while it is developed (with hot reload: files changed on disk load
+  again while it runs), from a pack file next to it, or from the binary itself
+  (`vnce::assets::embed!()` with a build script); `Assets::discover("assets")` picks the
+  folder or the pack without code changes.
+- **Sound** (`vnce::audio`, feature `audio`): a mixer (volume, pan, speed, looping, fades,
+  music and effects groups), WAV (and OGG Vorbis with the `ogg` feature), retro sound
+  effects and tunes made in code (`Synth`, `Preset`, `Melody`), played on the default
+  device with `cpal`. Without a device, games stay silent instead of failing.
+- **The GPU** (`vnce::gpu`, feature `gpu`): renders with `wgpu` (Vulkan, DX12, Metal or
+  OpenGL, with a software fallback) into a `RenderTarget` that is shown like any other
+  image, with a full-screen shader helper (`ShaderQuad`) and a 3D mesh renderer
+  (`MeshRenderer`, with sun and ambient light and distance fog).
+- **A native window** (`vnce::window`, feature `window`): to release a game, `vnce::run`
+  opens the same game in its own window (`winit` and `wgpu`), with cells drawn on the GPU
+  from the bundled JetBrains Mono font, images in real pixels, GPU pictures shown without
+  a readback, gamepads (with rumble), F11 / Alt+Enter for fullscreen and window settings
+  the game can change (fullscreen, vsync, cursor, sharp or smooth scaling); the window
+  shows the VNCE icon until the game sets its own. `--terminal` keeps the terminal. It
+  also runs on Android phones and tablets, with touch. See
+  [`docs/SHIPPING-GAMES.md`](docs/SHIPPING-GAMES.md).
+
+## Examples
 
 Run the bundled examples (press `q` or `Esc` to quit):
 
@@ -173,7 +177,10 @@ GPU adapter (or the CPU renderer) without a GPU. The CI workflow
 
 ## Building
 
-Requires Rust 1.87 or newer.
+Requires Rust 1.87 or newer. On Linux the `audio` feature needs the ALSA development files
+(`libasound2-dev` on Debian / Ubuntu, `alsa-lib-devel` on Fedora), and the `window`
+feature the udev ones for gamepads (`libudev-dev` on Debian / Ubuntu, `systemd-devel` on
+Fedora).
 
 ```sh
 cargo build
@@ -201,6 +208,7 @@ cargo fmt --all --check
 | `docs/index.md`           | The front page: overview, showcases, examples. |
 | `docs/ARCHITECTURE.md`    | High-level design.                            |
 | `docs/SHIPPING-GAMES.md`  | Releasing a game in a native window.          |
+| `docs/STABILITY.md`       | What SemVer covers from 1.0 on, the MSRV, tested platforms. |
 | `docs/RELEASING.md`       | Releasing the engine's crates.                |
 | `docs/tutorial/`          | Step-by-step tutorial (tested as doc-tests).  |
 | `docs/plans/`             | Approved implementation plans.                |

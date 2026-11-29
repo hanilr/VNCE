@@ -11,6 +11,8 @@
 //! - [`Audio`] (feature `output`, on by default): plays sounds on the default device;
 //!   [`Voice`] changes or stops a playing sound.
 //!
+//! Games usually use it through the [`vnce`](https://docs.rs/vnce) crate, as `vnce::audio`.
+//!
 //! This crate is part of the **Variation** ecosystem.
 
 // docs.rs shows which feature each item needs.

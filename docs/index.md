@@ -9,6 +9,9 @@ terminal, and the same games in their own window when you ship them. It draws on
 or the GPU, in real pixels where the terminal can show them and in text cells everywhere
 else. It is part of the **Variation** ecosystem.
 
+It is **stable**: from 1.0 on, a game written for one 1.x version builds with every later
+one ([what that covers](STABILITY.md)).
+
 [Repository](https://github.com/hanilr/VNCE) ·
 [crates.io](https://crates.io/crates/vnce) ·
 [API docs](https://docs.rs/vnce) ·
@@ -40,14 +43,16 @@ Add `window` to the features to play them in a window (`--features gpu,window,au
   animation, tile maps, cameras, scenes, timers, tweens, particles, path finding, random
   numbers, save files.
 - **Widgets:** layout, text with wrapping, lists, tables, tabs, gauges, sliders,
-  checkboxes, buttons, text fields, popups and an FPS overlay, with the mouse.
+  checkboxes, buttons, text fields, popups, an FPS overlay and touch controls, with the
+  mouse.
 - **The GPU** with `wgpu`: full-screen shaders, lit 3D meshes with fog; a software
   fallback without a GPU.
 - **Sound:** a mixer with volume groups and fades, WAV and OGG files, sound effects and
   tunes generated in code, clean sample rate conversion.
 - **Assets** by name from a folder, a pack file or the program itself, with hot reload.
 - **A native window** for releases: the same game, drawn on the GPU, with gamepads,
-  fullscreen, text in every language and the VNCE icon.
+  fullscreen, text in every language and the VNCE icon; also on Android phones and
+  tablets, with touch.
 
 ## Start
 
@@ -58,9 +63,7 @@ cargo add vnce
 ```
 
 ```rust,ignore
-use vnce::core::Style;
-use vnce::runtime::{Context, Game, RunConfig};
-use vnce::term::Frame;
+use vnce::prelude::*;
 
 struct Hello;
 
@@ -72,10 +75,13 @@ impl Game for Hello {
     }
 }
 
-fn main() -> Result<(), vnce::runtime::RunError> {
+fn main() -> Result<(), RunError> {
     vnce::run(&mut Hello, RunConfig::default())
 }
 ```
+
+`use vnce::prelude::*` brings in what almost every game uses; the rest is in one module
+per part of the engine (`vnce::term`, `vnce::raster`, `vnce::game`, ...).
 
 Then follow the [tutorial](tutorial/README.md):
 
@@ -118,7 +124,9 @@ Clone the repository and run them (`q` or `Esc` quits):
 ## More
 
 - [Shipping a game](SHIPPING-GAMES.md): the window, icons, assets, builds for each
-  system, licenses.
+  system, phones and tablets, licenses.
+- [Stability](STABILITY.md): what SemVer covers from 1.0 on, the minimum Rust version and
+  the tested platforms.
 - [Architecture](ARCHITECTURE.md): how the engine is built and why.
 - [Plans](plans/): how every part was planned and what was measured.
 

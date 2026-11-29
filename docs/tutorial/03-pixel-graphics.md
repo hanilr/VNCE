@@ -64,7 +64,7 @@ impl Game for Picture {
 }
 
 fn main() -> Result<(), runtime::RunError> {
-    runtime::run(&mut Picture { time: 0.0 }, RunConfig::default())
+    vnce::run(&mut Picture { time: 0.0 }, RunConfig::default())
 }
 ```
 

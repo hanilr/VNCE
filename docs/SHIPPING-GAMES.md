@@ -6,12 +6,12 @@ Steam or itch.io). The game code is the same; only the build differs.
 
 ## 1. Run through `vnce::run`
 
-Start the game with `vnce::run(&mut game, config)` instead of `vnce_runtime::run`. Built
+Start the game with `vnce::run(&mut game, config)` (not `vnce::runtime::run`). Built
 without the `window` feature it runs in the terminal; built with it, it opens a window:
 
 ```toml
 [dependencies]
-vnce = { version = "0.6", features = ["window"] }   # add "gpu", "audio" as needed
+vnce = { version = "1", features = ["window"] }   # add "gpu", "audio" as needed
 ```
 
 ```sh
@@ -21,7 +21,7 @@ cargo run --release -- --terminal   # the same build in the terminal (or VNCE_TE
 
 For more control (title, size in cells or pixels, font size, fullscreen at start, icon,
 vsync) call `vnce::window::run(&mut game, config, &options)` with
-`vnce_window::WindowOptions`.
+`vnce::window::WindowOptions`.
 
 In the window, F11 and Alt+Enter switch fullscreen, keys are reported with presses and
 releases, and the close button sends `Event::Closed` to the game before the loop ends (a
@@ -77,7 +77,7 @@ games with a CPU renderer still run.
   The game fills the screen; rotating the phone is a resize; save files go to the app's
   own folder; nothing is drawn while the app is in the background. The first finger acts
   as the left mouse button, so menus and click-to-move work by touch, and
-  `vnce_ui::TouchControls` draws a d-pad and buttons that act as a gamepad (chapter 12's
+  `vnce::ui::TouchControls` draws a d-pad and buttons that act as a gamepad (chapter 12's
   bindings work unchanged). [`mobile/android`](../mobile/android) is a complete app to
   start from: the game in Rust, a small Gradle project, and how to build the APK with
   `cargo-ndk` (the CI builds it too). Notches and rounded corners are not reported yet
@@ -88,7 +88,7 @@ games with a CPU renderer still run.
 ### Icons
 
 A window shows the VNCE icon (a white V with a red, a green and a blue pixel) until the
-game sets its own with `WindowOptions::icon`; `vnce_window::vnce_icon` gives the same
+game sets its own with `WindowOptions::icon`; `vnce::window::vnce_icon` gives the same
 picture. Windows and X11 show it in the title bar and the taskbar. The files of the
 icon and the logo are in [`assets/logo`](../assets/logo): `vnce-icon-{16,24,32,48}.png`,
 `vnce-logo-{64,256,512}.png` and `vnce-icon.ico` (16 to 256 pixels). Use them, or your
@@ -137,7 +137,7 @@ game; the game code stays the same:
   bundle's `MacOS` folder or in the tarball.
 - **In the binary:** one file to ship. Add `vnce-assets` to `[build-dependencies]`, call
   `vnce_assets::build::embed_folder("assets")` in `build.rs` and open the assets with
-  `vnce_assets::embed!()`. Large assets make every build slower; prefer a pack for big
+  `vnce::assets::embed!()` in the game. Large assets make every build slower; prefer a pack for big
   games.
 
 `VNCE_ASSETS=<folder or pack>` points a built game at other assets, for example to try a

@@ -7,7 +7,7 @@ real pixels, and the game code stays the same.
 
 ```toml
 [dependencies]
-vnce = { version = "0.6", features = ["window"] }   # add "gpu", "audio" as needed
+vnce = { version = "1", features = ["window"] }   # add "gpu", "audio" as needed
 ```
 
 ## Starting
@@ -48,7 +48,7 @@ vnce::window::run(&mut Hello, RunConfig::default(), &options)?;
 # Ok::<(), vnce::runtime::RunError>(())
 ```
 
-`vnce_window::run` must be called on the main thread (macOS requires it).
+`vnce::window::run` must be called on the main thread (macOS requires it).
 
 ## What changes in a window
 

@@ -21,6 +21,8 @@
 //! of the engine (cells, Kitty, Sixel, iTerm2) and with the GPU renderer. Nothing here
 //! imposes a game architecture: use the pieces you need.
 //!
+//! Games usually use it through the [`vnce`](https://docs.rs/vnce) crate, as `vnce::game`.
+//!
 //! This crate is part of the **Variation** ecosystem.
 
 pub mod actions;

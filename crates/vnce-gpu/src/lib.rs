@@ -32,6 +32,8 @@
 //!
 //! `wgpu` itself is not part of the API: its new versions come with minor vnce releases.
 //!
+//! Games usually use it through the [`vnce`](https://docs.rs/vnce) crate, as `vnce::gpu`.
+//!
 //! This crate is part of the **Variation** ecosystem.
 
 pub mod color;

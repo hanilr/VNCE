@@ -17,6 +17,8 @@
 //! Pictures are PNG (feature `png`, on by default) or QOI; sounds are WAV, or OGG Vorbis
 //! with the `ogg` feature; text is UTF-8.
 //!
+//! Games usually use it through the [`vnce`](https://docs.rs/vnce) crate, as `vnce::assets`.
+//!
 //! This crate is part of the **Variation** ecosystem.
 
 // docs.rs shows which feature each item needs.
