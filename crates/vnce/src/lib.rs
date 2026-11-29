@@ -104,4 +104,7 @@ mod tutorial {
     mod sound {}
     #[doc = include_str!("../../../docs/tutorial/08-performance.md")]
     mod performance {}
+    #[cfg(feature = "gpu")]
+    #[doc = include_str!("../../../docs/tutorial/09-gpu.md")]
+    mod gpu {}
 }

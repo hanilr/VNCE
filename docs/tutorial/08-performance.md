@@ -90,5 +90,9 @@ Over slow connections prefer cells with a low frame rate. Inside tmux the engine
 Sixel when tmux supports it and Kitty images through passthrough when the outer terminal
 answers; set `VNCE_GRAPHICS=halfblock` when in doubt.
 
-That's the tour. The `lantern` example puts everything together: generated caves, a
-camera, sprites, a light effect, scenes, settings, saved controls and sound.
+That's the tour of a 2D game in the terminal. The `lantern` example puts everything
+together: generated caves, a camera, sprites, a light effect, scenes, settings, saved
+controls and sound. The chapters after this one go further: the GPU, 3D, a game in its
+own window, gamepads and text in every language.
+
+Next: [The GPU](09-gpu.md).

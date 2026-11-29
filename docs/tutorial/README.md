@@ -20,6 +20,8 @@ foot and most Linux terminals work; the engine picks the best way to draw pixels
    widgets, text fields, the mouse, save files.
 7. [Sound](07-sound.md): effects and music generated in code.
 8. [Performance tips](08-performance.md): display methods, frame rates and release builds.
+9. [The GPU](09-gpu.md): render targets, full-screen shaders, your own `wgpu` passes,
+   reading pictures back.
 
 ## Setting up
 
