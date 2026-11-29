@@ -52,6 +52,14 @@ is imported with the matching `vnce_` name.
   Kitty graphics / keyboard support, cell and window size in pixels, Sixel limits and DA1
   (last; every terminal answers it). Answers are read raw before the event loop starts
   (`rustix` on Unix, `windows-sys` on Windows) and exposed as `Terminal::info()`.
+- **The mouse** (Phase 27): `MouseEvent` carries the cell and, when known, the pixel. A
+  terminal that answers DECRQM for SGR-Pixels (mode 1016) and tells its cell size reports
+  pixels (`crossterm` parses them as SGR cells; the backend divides by the cell size);
+  other terminals with a known cell size give the middle of the cell. The window sends
+  pixels, five buttons, smooth scrolling (`ScrollBy`, 1/120 steps), entering / leaving
+  and raw motion while the pointer is grabbed. Cursor shapes go to the window or, with
+  OSC 22, to the terminal. `InputState` adds click counts, drags and smooth scroll sums;
+  `Context::mouse_in` maps the pointer into a picture's pixels.
 
 ### Graphics protocols
 
@@ -358,7 +366,9 @@ an `FpsOverlay` for debugging.
 - `Tabs`, `Slider`, `Checkbox` and `Button` are stateless; the game keeps the values.
   `Slider` and `Checkbox` also give a `Line` for list rows.
 - Mouse hit testing works from the area a widget was drawn in: `List::item_at`,
-  `Table::row_at`, `Tabs::tab_at`, `Slider::value_at`, `Button::contains`.
+  `Table::row_at`, `Tabs::tab_at`, `Slider::value_at`, `Button::contains`. The row or tab
+  under the mouse can be drawn with a hover style (`ListState::hover`, `Tabs::hover`),
+  and `ListState::scroll_selection` follows the wheel.
 - `Layout`: `Length`, `Percentage`, `Ratio`, `Min`, `Max` and `Fill` constraints with
   spacing and margin; shrinks proportionally (`Min` last) when space is short, shares free
   space by weight, gives rounding leftovers to the largest fractions and never leaves the
@@ -430,7 +440,7 @@ an `FpsOverlay` for debugging.
    [`plans/2026-11-25-phase-25-high-resolution-audio.md`](plans/2026-11-25-phase-25-high-resolution-audio.md).
 26. **Phase 26:** The VNCE icon as the default window icon — see
    [`plans/2026-11-25-phase-26-default-icon.md`](plans/2026-11-25-phase-26-default-icon.md).
-27. **Phase 27 (planned):** Better mouse support: pixel positions, picture coordinates,
+27. **Phase 27:** Better mouse support: pixel positions, picture coordinates,
    more buttons, drags, mouse look and cursor shapes — see
    [`plans/2026-11-26-phase-27-mouse.md`](plans/2026-11-26-phase-27-mouse.md).
 28. **Phase 28 (planned, last):** Documentation, the tutorial and a front page — see

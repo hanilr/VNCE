@@ -11,13 +11,13 @@ terminal, rendered on the **CPU** or the **GPU**.
 
 It is part of the **Variation** ecosystem.
 
-> **Status:** early development, version 0.4 (Phase 23: core types, terminal layer, game
+> **Status:** early development, version 0.4 (Phase 27: core types, terminal layer, game
 > loop, pixel graphics, terminal graphics protocols, GPU rendering with light and fog,
 > widgets, game building blocks, audio, a tutorial, an optimization pass, the showcase
 > games Relay, Isle and Glide, a native window backend, a game toolkit with math, tweens,
 > particles and path finding, gamepads with window control, a second optimization pass,
-> text in every language, and assets by name with packs and hot reload). The API is not
-> stable yet.
+> text in every language, assets by name with packs and hot reload, cleaner sound
+> resampling, the VNCE icon, and a precise mouse). The API is not stable yet.
 
 ## Usage
 
@@ -82,7 +82,7 @@ icon until the game sets its own. `--terminal` keeps the terminal. See
 For interfaces, `vnce_ui` (feature `ui`, on by default) has a small set of widgets: `Layout`,
 `Paragraph` (wrapping, alignment, `…`), `Block` (borders and titles), `Gauge`, `List` (menus),
 `Table`, `Tabs`, `TextInput` (names and codes), `Slider`, `Checkbox`, `Button`,
-`FpsOverlay` and `Clear` (popups), with mouse hit testing. They draw into
+`FpsOverlay` and `Clear` (popups), with mouse hit testing and hover styles. They draw into
 `frame.buffer_mut()` next to pixel graphics.
 
 For games, `vnce_game` (feature `game`, on by default) has key bindings (`ActionMap`),

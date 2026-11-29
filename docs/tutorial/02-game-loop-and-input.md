@@ -76,7 +76,7 @@ fn main() -> Result<(), vnce_runtime::RunError> {
 | `is_down(key)` | the key is held (movement, charging) |
 | `was_pressed(key)` | the key went down since the previous update (jump, menu) |
 | `was_released(key)` | the key went up since the previous update |
-| `is_mouse_down(button)`, `mouse_position()`, `scroll()` | mouse state, with mouse capture on |
+| `is_mouse_down(button)`, `mouse_position()`, `scroll()` | mouse state, with mouse capture on (see "The mouse" below) |
 
 Letters are reported as typed: `Char('a')`, or `Char('A')` with Shift held.
 
@@ -90,11 +90,53 @@ The methods that change the loop (`quit`, `set_paused`, `set_fps_limit`,
 `set_update_rate`, `set_graphics_mode`) can be called while `input` is still in use, as
 above.
 
+## The mouse
+
+With `RunConfig::terminal.mouse_capture` on (a native window always reports the mouse),
+`InputState` knows the cell under the pointer and, where the window or the terminal
+reports it, the pixel (`mouse_pixel`). It counts clicks in a row, follows drags and adds
+up smooth touchpad scrolling. `ctx.mouse_in` turns the pointer into the pixels of a
+picture you drew with `frame.draw_image`, exactly where pixels are known and from the
+middle of the cell elsewhere:
+
+```rust
+use vnce::vnce_core::Rect;
+use vnce::vnce_runtime::Context;
+use vnce::vnce_term::CursorIcon;
+use vnce::vnce_term::input::MouseButton;
+
+/// In `update`: the map is a 320 × 200 picture drawn into `map_area`.
+fn mouse(ctx: &Context, map_area: Rect) {
+    let input = ctx.input();
+    if let Some((x, y)) = ctx.mouse_in(map_area, 320, 200) {
+        // (x, y) is a point of the map picture: pick the tile under it.
+        let _ = (x, y);
+    }
+    if input.was_double_clicked(MouseButton::Left) {
+        // Open what was clicked.
+    }
+    if let Some(drag) = input.drag(MouseButton::Left) {
+        // Pan by drag.cells (or drag.pixels, when known) since the press.
+        let _ = drag.cells;
+    }
+    let (_, zoom) = input.scroll_exact(); // fractions of a step on touchpads
+    let _ = zoom;
+    // The pointer's shape: in a window, and in terminals that know OSC 22.
+    ctx.set_cursor_icon(CursorIcon::Crosshair);
+}
+```
+
+For mouse look in a 3D game, `ctx.set_cursor_grab(true)` keeps the pointer in the window
+(locked where the system allows) and `input.mouse_motion()` gives the raw motion; let it
+go with `set_cursor_grab(false)`. Terminals ignore the grab, so also handle the pointer's
+own movement. The back and forward buttons of many mice (`MouseButton::Back`,
+`Forward`) arrive in a window only.
+
 ## Actions instead of keys
 
 Hard-coded keys are hard to change later. `ActionMap` (in `vnce_game`) maps your own
-actions to keys and mouse buttons; the game asks about actions, and players can rebind
-them (chapter 6 saves them).
+actions to keys, mouse buttons and the wheel (`Binding::Wheel(Wheel::Up)`, for zooming);
+the game asks about actions, and players can rebind them (chapter 6 saves them).
 
 ```rust
 use vnce::vnce_game::ActionMap;

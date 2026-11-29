@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A precise mouse (Phase 27): `MouseEvent::pixel`, the pointer in pixels of the text
+  area: always in a native window, in terminals with SGR-Pixels (kitty, `WezTerm`, foot,
+  Ghostty, xterm; asked with DECRQM), and the middle of the cell in other terminals that
+  tell their cell size. `InputState::mouse_pixel`.
+- `MouseButton::Back` and `Forward`, `MouseEventKind::ScrollBy` (smooth scrolling in
+  1/120 steps), `Motion` (raw motion while the pointer is grabbed), `Entered` and `Left`,
+  all from the native window, which now also reports horizontal scrolling.
+- `InputState::click_count`, `was_double_clicked`, `drag` (`Drag`: start, cells and
+  pixels moved), `scroll_exact`, `mouse_motion` and `mouse_inside`; `CLICK_INTERVAL`.
+- `Context::set_cursor_icon` (`CursorIcon`: in the window, and through OSC 22 in
+  terminals that know it), `Context::set_cursor_grab` (locked, else confined) and
+  `Context::mouse_in`, the pointer in the pixels of a picture drawn into an area.
+- `Binding::Wheel` (`mouse:wheelup`, ...) and `mouse:back` / `mouse:forward` in
+  `ActionMap`.
+- Widgets: `ListState::hover` / `hovered` and `scroll_selection` (also `TableState`),
+  `List::hover_style`, `Table::hover_style`, `Tabs::hover` and `Tabs::hover_style`.
+- `TerminalInfo::sgr_pixels`; the terminal query asks for it.
+- Examples: Isle picks tiles with `ctx.mouse_in`; Glide's camera turns by the pixel and
+  with mouse look on the right button; the `ui` example shows hover, the wheel, slider
+  dragging, double clicks and cursor shapes.
+
+### Changed
+
+- **Breaking:** `MouseEvent`, `MouseEventKind` and `MouseButton` are `#[non_exhaustive]`;
+  build events with `MouseEvent::new(kind, column, row, modifiers)` and `with_pixel`, and
+  give `match`es on kinds and buttons a `_` arm. `WindowRequest` has `CursorIcon` and
+  `CursorGrab`, `TerminalInfo` a new field.
+- The window sends a mouse event on every move (not only when the cell changes).
+- A native window's `Context::terminal_info` follows its cell size as it changes.
+
 ## [0.4.2] - 2026-11-29
 
 ### Added
