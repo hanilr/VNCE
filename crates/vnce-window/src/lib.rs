@@ -17,9 +17,11 @@
 //!   ([`GraphicsMode::Native`](vnce_term::GraphicsMode::Native)), uploaded only when
 //!   they change.
 //! - Keys are reported with presses and releases (with the characters the keyboard
-//!   layout typed, also through dead keys), the mouse in cells, and the close
-//!   button as [`Event::Closed`](vnce_term::Event::Closed). F11 and Alt+Enter switch
-//!   fullscreen.
+//!   layout typed, also through dead keys), the mouse in cells and pixels (five buttons,
+//!   smooth and horizontal scrolling, cursor shapes, and a grabbed pointer with raw motion
+//!   for mouse look), gamepads, and the close button as
+//!   [`Event::Closed`](vnce_term::Event::Closed). F11 and Alt+Enter switch fullscreen.
+//! - Windows that set no icon of their own show the VNCE icon ([`vnce_icon`]).
 //!
 //! ```no_run
 //! use vnce_runtime::{Context, Game, RunConfig};

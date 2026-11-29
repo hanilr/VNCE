@@ -16,7 +16,7 @@
 //! ```
 //!
 //! `↑↓` / `WS`: climb / dive · `←→` / `AD`: bank · `E` / `Q`: throttle · `C`: camera ·
-//! drag: turn the orbit camera · `O`: photo mode · `P` / `Esc`: pause · `G`: display
+//! drag: turn the orbit camera (right button: mouse look in a window) · `O`: photo mode · `P` / `Esc`: pause · `G`: display
 //! method · `F`: performance.
 
 // Game code converts freely between pixels, counters and floats; every value stays far

@@ -23,15 +23,15 @@ The engine is **cross-platform** and targets:
 | Package        | Import name    | Responsibility                                                       | Status     |
 | -------------- | -------------- | -------------------------------------------------------------------- | ---------- |
 | `vnce-core`    | `vnce_core`    | Geometry, color, style, cell and buffer types; vector math and a camera. | Phase 1, 19 |
-| `vnce-term`    | `vnce_term`    | Terminal output, double-buffered rendering, input, queries, images.  | Phase 1, 4 |
-| `vnce-runtime` | `vnce_runtime` | Fixed-timestep game loop, frame limiting, input state, `Game`.       | Phase 2    |
+| `vnce-term`    | `vnce_term`    | Terminal output, double-buffered rendering, input, queries, images.  | Phase 1, 4, 27 |
+| `vnce-runtime` | `vnce_runtime` | Fixed-timestep game loop, frame limiting, input state, `Game`.       | Phase 2, 27 |
 | `vnce-raster`  | `vnce_raster`  | Pixel canvas, CPU rasterizer, bitmap fonts, pixel-to-cell modes, PNG and QOI. | Phase 3, 23 |
 | `vnce-gpu`     | `vnce_gpu`     | `wgpu` offscreen rendering, readback, shader and mesh helpers.       | Phase 5    |
-| `vnce-ui`      | `vnce_ui`      | A small set of widgets for games and graphics applications.          | Phase 6    |
+| `vnce-ui`      | `vnce_ui`      | A small set of widgets for games and graphics applications.          | Phase 6, 19, 27 |
 | `vnce-game`    | `vnce_game`    | Key bindings, collision, sprites, tile maps, camera, scenes, timers, tweens, particles, path finding, random numbers, save files. | Phase 8, 11, 19 |
 | `vnce-audio`   | `vnce_audio`   | Mixer, WAV / OGG decoding, sound synthesis, playback with `cpal`.    | Phase 9    |
 | `vnce-assets`  | `vnce_assets`  | Pictures, sounds and text by name from a folder, a pack or the binary; hot reload. | Phase 23 |
-| `vnce-window`  | `vnce_window`  | Native window: cells and images drawn with `wgpu`, `winit` events.   | Phase 18   |
+| `vnce-window`  | `vnce_window`  | Native window: cells and images drawn with `wgpu`, `winit` events.   | Phase 18, 20, 22, 26, 27 |
 | `vnce`         | `vnce`         | Public facade; re-exports the crates above behind feature flags.     | Phase 1    |
 
 Package names use the `vnce-` prefix (`vnce` is short for Variation CLI Engine); every crate

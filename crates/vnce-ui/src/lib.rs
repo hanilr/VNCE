@@ -22,7 +22,10 @@
 //! drawn on top of another keeps the colors it does not set.
 //!
 //! For the mouse, [`List::item_at`], [`Table::row_at`], [`Tabs::tab_at`],
-//! [`Slider::value_at`] and [`Button::contains`] tell what is under a cell.
+//! [`Slider::value_at`] and [`Button::contains`] tell what is under a cell; lists,
+//! tables and tabs draw the row or tab under the mouse with a hover style
+//! ([`ListState::hover`], [`Tabs::hover`]) and follow the wheel
+//! ([`ListState::scroll_selection`]).
 //!
 //! This crate is part of the **Variation** ecosystem.
 

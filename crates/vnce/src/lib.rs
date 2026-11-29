@@ -3,6 +3,11 @@
 //! The Variation CLI Engine: a library for building graphics, animations and
 //! games in the terminal, rendered on the CPU or the GPU.
 //!
+//! Start with the tutorial (`docs/tutorial` in the repository,
+//! <https://github.com/hanilr/VNCE/tree/main/docs/tutorial>): from a first window to
+//! sprites, worlds, menus, sound, the GPU, 3D, a game in its own window, gamepads and
+//! text in every language. The front page (`docs/index.md`) lists the examples.
+//!
 //! This crate is part of the **Variation** ecosystem.
 //!
 //! The API is not stable yet.

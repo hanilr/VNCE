@@ -2,7 +2,8 @@
 //!
 //! Building blocks for 2D games in the terminal:
 //!
-//! - [`ActionMap`]: binds keys and mouse buttons to your own actions.
+//! - [`ActionMap`]: binds keys, mouse buttons, the wheel and gamepad buttons and sticks
+//!   to your own actions.
 //! - [`Aabb`], [`move_and_collide`] and [`SpatialGrid`]: collision between boxes, against
 //!   solid tiles and among many objects.
 //! - [`SpriteSheet`], [`Animation`] and [`Animator`]: animated sprites.
