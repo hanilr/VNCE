@@ -181,3 +181,20 @@ raw, placed and virtual, opaque and not) and iTerm2 output of 12 showcase frames
 
 The rest of a full Kitty frame is the PNG compression itself (fdeflate, about 5 ms for a
 showcase frame); Sixel, measured alongside, did not change.
+
+### 2. The window renderer
+
+The glyph atlas keeps its slots by style and width, then by symbol, so a cell looks its
+glyph up with the `&str` it has instead of building a `String` key (12 000 allocations
+per frame for a full screen of text). The atlas tests and the renderer's pixel tests
+pass unchanged.
+
+| Scenario (`vnce-window` perf test) | Before | After | Speed-up |
+| --- | ---: | ---: | ---: |
+| Text on all 12 000 cells: build | 0.583 ms | 0.449 ms | 1.30 × |
+| Text on all 12 000 cells: frame | 0.815 ms | 0.662 ms | 1.23 × |
+
+Tried and dropped: turning picture rows into bytes in room made up front (as for Kitty)
+made the full-change picture slower here (1.38 → 1.52 ms): `extend` with four bytes per
+pixel already writes in one pass, and the room has to be zeroed first. The picture
+scenarios stay bound by memory: comparing the rows with the last upload and copying them.

@@ -16,17 +16,12 @@ pub struct Slot {
     pub height: u16,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-struct Key {
-    symbol: String,
-    style: GlyphStyle,
-    columns: u8,
-}
-
 /// The packed glyphs and the pictures still to be copied to the texture.
 #[derive(Debug, Default)]
 pub struct Atlas {
-    slots: HashMap<Key, Slot>,
+    /// Slots by style and width, then by symbol: looking a symbol up by `&str` needs no
+    /// new `String` for every cell of every frame.
+    slots: HashMap<(GlyphStyle, u8), HashMap<String, Slot>>,
     /// Where the next glyph goes: the current row and its height.
     x: u32,
     y: u32,
@@ -39,12 +34,11 @@ pub struct Atlas {
 impl Atlas {
     /// The slot of `symbol`, rasterizing it the first time.
     pub fn slot(&mut self, font: &Font, symbol: &str, style: GlyphStyle, columns: u8) -> Slot {
-        let key = Key {
-            symbol: symbol.to_owned(),
-            style,
-            columns,
-        };
-        if let Some(&slot) = self.slots.get(&key) {
+        if let Some(&slot) = self
+            .slots
+            .get(&(style, columns))
+            .and_then(|slots| slots.get(symbol))
+        {
             return slot;
         }
         let glyph = font.glyph(symbol, style, u32::from(columns));
@@ -55,7 +49,11 @@ impl Atlas {
             self.uploads.push((slot, glyph));
             slot
         };
-        self.slots.insert(key, slot);
+        // A full atlas cleared itself in `place`: the slot goes into the fresh one.
+        self.slots
+            .entry((style, columns))
+            .or_default()
+            .insert(symbol.to_owned(), slot);
         slot
     }
 
@@ -98,7 +96,7 @@ impl Atlas {
 
     #[cfg(test)]
     pub fn len(&self) -> usize {
-        self.slots.len()
+        self.slots.values().map(HashMap::len).sum()
     }
 }
 
