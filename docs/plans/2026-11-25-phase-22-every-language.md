@@ -1,8 +1,9 @@
 # Plan: Phase 22 — Text in every language
 
 **Date:** 2026-11-25
-**Status:** Planned, waiting for the user's approval to start (the user asked on
-2026-11-25 for support of the characters of every language)
+**Status:** Approved on 2026-11-29, in progress (the user asked on 2026-11-25 for
+support of the characters of every language). The detailed plan below (step 1) was
+approved as a whole.
 
 ## Goal
 
@@ -62,3 +63,59 @@ shows empty boxes for symbols missing from JetBrains Mono, there is no input met
   look does not change where it has the symbol.
 - Arabic shaping and right-to-left lines are large topics; this phase may end with a
   documented limit instead of full support.
+
+## Plan details (step 1, 2026-11-29)
+
+### What the code does today
+
+- The terminal layer measures text by grapheme clusters and display width; this is
+  sound and stays.
+- The window (`vnce-window/src/glyphs.rs`) draws only the first `char` of a cell's
+  symbol, so combining marks (the accent of a decomposed `é`, Devanagari vowel signs,
+  Hebrew points) are lost; every character missing from JetBrains Mono becomes an empty
+  box; `Key::Character` text keeps only its first character (dead keys and composed
+  input can give more); the input method is never enabled.
+- The pixel font of `vnce-raster` has ASCII and the Turkish letters only.
+- `fontdue` (the window's rasterizer) draws outlines in one color and does no shaping:
+  joined Arabic letters and Devanagari conjuncts need a shaper.
+
+### Decisions (asked on 2026-11-29)
+
+- **Emoji in the window are drawn in one color** (the text color), from system fonts that
+  have outlines for them (for example Segoe UI Emoji / Symbol on Windows). Color emoji
+  (COLR, sbix, CBDT) would need a second font library (`swash`); they are documented as a
+  limit, to add later.
+- **The built-in 5 × 7 font gains Latin-1, Latin Extended-A, Greek and Cyrillic** (about
+  250 letters, drawn by hand). Other scripts come in through BDF or TrueType fonts.
+- **`fontdb` 0.24 (MIT)** is added to `vnce-window` only, to find system fonts (it reads
+  the fontconfig configuration on Linux itself, in pure Rust).
+- `unicode-bidi` and `rustybuzz` are not added now; step 6 reports and the user decides.
+
+### Steps in detail
+
+2. **Test set** (`vnce-core/tests/scripts.rs` and tests in `vnce-ui`): one line in every
+   script (Turkish, Greek, Cyrillic, Arabic, Hebrew, Devanagari, Thai, Chinese, Japanese,
+   Korean) and emoji (ZWJ families, skin tones, flags, keycaps, variation selectors),
+   through `Buffer::set_string`, the diff, `Paragraph` wrapping and truncation, `List`
+   and `TextInput` editing; fixes where cells go wrong.
+3. **Font fallback in the window:** the bundled font first; a missing character is
+   looked up in a short list of fonts per platform, then in every installed font; the
+   result (font or none) is cached per character, and fonts are loaded only when needed.
+   The other characters of a grapheme (combining marks, variation selectors are skipped)
+   are drawn over the first in the same cells. Key text with more than one character is
+   sent as one key per character.
+4. **Pixel fonts:** the new letters in `BUILTIN`; `Font::from_bdf` (a small parser of
+   the Glyph Bitmap Distribution Format, no dependency); `Font::from_ttf(bytes, px)`
+   behind a `ttf` feature of `vnce-raster` (and `vnce`) with `fontdue`, turning outlines
+   into the font's on / off pixels at a pixel size.
+5. **IME:** `Event::Ime(ImeEvent)` with `Preedit { text, cursor }` and `Commit(text)`
+   (`Event` is `#[non_exhaustive]`); `Context::set_ime(Option<Position>)` enables the
+   input method with its candidate window at a cell (or disables it) through a new
+   `WindowRequest`; terminals ignore it (their own IME sends the finished text).
+   `TextInputState` takes `Event::Ime` (committed text inserted, the preedit shown
+   underlined at the cursor).
+6. **Right-to-left and shaping research:** what terminals show for Arabic and Hebrew,
+   whether the engine should reorder lines (bidi) and shape Arabic in the window; a report
+   here, then the user decides.
+7. **Closing:** an example screen with every script (`scripts` example, terminal and
+   window), a tutorial note, ARCHITECTURE, CHANGELOG, full checks.
