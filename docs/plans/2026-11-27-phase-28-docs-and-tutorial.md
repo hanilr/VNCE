@@ -1,10 +1,11 @@
 # Plan: Phase 28 — Documentation, the tutorial and a front page
 
 **Date:** 2026-11-27
-**Status:** Planned, waiting for the user's approval to start (the user asked on
-2026-11-27 to make the documentation and tutorial work the last phase; it takes over
-the earlier Phase 21 plan, which stays in
-[`2026-11-25-phase-21-docs-and-publishing.md`](2026-11-25-phase-21-docs-and-publishing.md))
+**Status:** In progress since 2026-11-29 (the user asked on 2026-11-27 to make the
+documentation and tutorial work the last phase; it takes over the earlier Phase 21 plan,
+which stays in
+[`2026-11-25-phase-21-docs-and-publishing.md`](2026-11-25-phase-21-docs-and-publishing.md);
+the plan details below were approved on 2026-11-29)
 
 ## Goal
 
@@ -81,3 +82,39 @@ None.
   then the front page can be a `docs/` page.
 - Tutorial code that opens a window or needs a GPU cannot run in CI; such blocks are
   `no_run`, so their correctness depends on the examples they are taken from.
+
+## Plan details (step 1, 2026-11-29)
+
+What the phases before this one already documented: assets ("Art from files" in chapter
+4 and the shipping guide, Phase 23), sample rates (chapter 7, Phase 25), the icon (the
+shipping guide, Phase 26), the mouse ("The mouse" in chapter 2, Phase 27). Phase 24
+(mobile) is on hold, so it gets no chapter.
+
+### Decisions (approved on 2026-11-29)
+
+1. **New chapters:** 09 GPU, 10 3D, 11 a game in a window, 12 gamepads and mouse look,
+   13 text in every language (Phase 22). Assets keep their section in chapter 4 (no
+   chapter of their own).
+2. **Existing chapters:** isometric drawing in chapter 5; every chapter checked against
+   the API of 0.5.
+3. **Other documents:** README (with showcase pictures), the shipping guide,
+   ARCHITECTURE, the crate-level rustdoc and the examples' comments. No README per crate:
+   every crate keeps the repository's README.
+4. **The flaky GPU test:** look at the CI history first, then find the cause or run the
+   test in a process of its own.
+5. **The front page:** `docs/index.md` in the repository (GitHub shows it), with window
+   screenshots of the showcases in `docs/images/`; plus a wiki page that points to it
+   (the wiki is turned on for this; GitHub Pages stays off).
+
+### Steps (one commit each)
+
+1. This plan.
+2. Chapter 09 (GPU).
+3. Chapter 10 (3D).
+4. Chapter 11 (a game in a window).
+5. Chapter 12 (gamepads and mouse look).
+6. Chapter 13 (text in every language).
+7. Chapter 5: isometric drawing; every chapter checked.
+8. README, shipping guide, ARCHITECTURE, rustdoc, example comments.
+9. The flaky GPU test.
+10. The front page and its pictures, the wiki page, changelog, closing.
