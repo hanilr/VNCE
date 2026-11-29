@@ -212,6 +212,14 @@ impl Context {
         &self.input
     }
 
+    /// Gives an event made by the game to the input state, as if it had come from the
+    /// terminal or the window: for example the gamepad events of on-screen controls
+    /// (`vnce_ui::TouchControls`). It is seen from the next update on (`is_down` at once,
+    /// `was_pressed` in the next update). `Game::event` is not called for it.
+    pub fn feed_event(&mut self, event: &vnce_term::Event) {
+        self.input.handle_event(event, Instant::now());
+    }
+
     /// What the terminal supports.
     #[must_use]
     pub fn capabilities(&self) -> Capabilities {

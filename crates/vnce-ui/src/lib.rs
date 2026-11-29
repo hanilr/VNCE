@@ -27,6 +27,9 @@
 //! ([`ListState::hover`], [`Tabs::hover`]) and follow the wheel
 //! ([`ListState::scroll_selection`]).
 //!
+//! On phones and tablets, [`TouchControls`] draws a d-pad and buttons over the game and
+//! turns the fingers on them into a gamepad's buttons.
+//!
 //! This crate is part of the **Variation** ecosystem.
 
 pub mod block;
@@ -40,6 +43,7 @@ pub mod paragraph;
 pub mod table;
 pub mod tabs;
 pub mod text;
+pub mod touch;
 mod widget;
 
 pub use block::{Block, BorderType, Borders, Padding};
@@ -53,6 +57,7 @@ pub use paragraph::Paragraph;
 pub use table::{Table, TableState};
 pub use tabs::Tabs;
 pub use text::{Alignment, Line, Span, Text};
+pub use touch::{TOUCH_PAD, TouchControls};
 pub use widget::{StatefulWidget, Widget};
 
 /// Helpers for the tests of this crate.
