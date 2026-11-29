@@ -104,6 +104,56 @@ fn random_frames_reach_the_screen_exactly() {
     }
 }
 
+/// Pieces of every script (Phase 22): combining marks, wide symbols, emoji sequences,
+/// right-to-left letters.
+const SCRIPT_PIECES: [&str; 16] = [
+    "ağaç İ",
+    "κόσμε",
+    "ёжик",
+    "مرحبا لا",
+    "שָׁלוֹם",
+    "नमस्ते क्ष",
+    "สวัสดี น้ำ",
+    "你好，",
+    "こんにちは",
+    "한글",
+    "👍🏽",
+    "👨\u{200d}👩\u{200d}👧",
+    "🇹🇷",
+    "1\u{fe0f}\u{20e3}",
+    "Z\u{335}\u{30d}",
+    "\u{1100}\u{1161}\u{11A8}",
+];
+
+#[test]
+fn every_script_reaches_the_screen_exactly() {
+    let mut rng = Rng::new(22);
+    let mut terminal =
+        Terminal::new(TestBackend::new(30, 6), Capabilities::default()).expect("terminal");
+    for frame in 0..600 {
+        if rng.below(40) == 0 {
+            terminal.clear();
+        }
+        let mut expected = Buffer::empty(Size::new(0, 0));
+        terminal
+            .draw(|f| {
+                let size = f.area();
+                for _ in 0..rng.below(8) {
+                    let x = rng.below(u64::from(size.width) + 1) as u16;
+                    let y = rng.below(u64::from(size.height)) as u16;
+                    let text: String = (0..=rng.below(3))
+                        .map(|_| *rng.pick(&SCRIPT_PIECES))
+                        .collect();
+                    let style = random_style(&mut rng);
+                    f.buffer_mut().set_string(x, y, &text, style);
+                }
+                expected = f.buffer().clone();
+            })
+            .expect("draw");
+        assert_same_screen(terminal.backend().screen(), &expected, frame);
+    }
+}
+
 #[test]
 fn random_answers_never_crash_the_parser() {
     // Valid answers, broken pieces and noise.

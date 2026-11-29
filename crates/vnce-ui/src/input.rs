@@ -153,6 +153,16 @@ impl TextInputState {
         }
         self.text = text;
         self.cursor += c.len_utf8();
+        // The new character may have joined the grapheme after it (a letter typed in
+        // front of a lone combining mark): the cursor goes after that whole grapheme, so
+        // it stays on a boundary.
+        if let Some((start, grapheme)) = self
+            .text
+            .grapheme_indices(true)
+            .find(|(start, g)| *start < self.cursor && self.cursor < start + g.len())
+        {
+            self.cursor = start + grapheme.len();
+        }
         true
     }
 

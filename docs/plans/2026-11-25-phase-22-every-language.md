@@ -119,3 +119,29 @@ shows empty boxes for symbols missing from JetBrains Mono, there is no input met
    here, then the user decides.
 7. **Closing:** an example screen with every script (`scripts` example, terminal and
    window), a tutorial note, ARCHITECTURE, CHANGELOG, full checks.
+
+## Results
+
+### 2. The test set
+
+New tests: `vnce-core/tests/scripts.rs` (cells, truncation, writing over wide symbols,
+the diff rebuilding the screen), `vnce-term/tests/robustness.rs`
+(`every_script_reaches_the_screen_exactly`: 600 random frames of script pieces through
+the terminal's output into the emulated screen) and `vnce-ui/tests/scripts.rs` (wrapped
+and cut paragraphs, lists, text fields), over Turkish, Greek, Cyrillic, Arabic, Hebrew,
+Devanagari, Thai, Chinese, Japanese, Korean (also conjoining jamo), emoji (skin tones,
+a ZWJ family, a flag, a keycap, variation selectors) and stacked combining marks.
+
+Findings:
+
+- The buffer, the diff and the terminal output were right for every script.
+- **Fixed:** `TextInputState::insert` could leave the cursor inside a grapheme when the
+  typed character joined the grapheme after it (a letter typed in front of a lone
+  combining mark); Backspace then deleted only the letter. The cursor now moves after
+  the whole grapheme.
+- Widths follow `unicode-width` per grapheme, as terminals give each grapheme its cells.
+  `str::width` of a whole string can differ: it counts the Arabic lam-alef `لا` as one
+  column, but the letters are two graphemes and get a cell each; vnce sums graphemes
+  everywhere (`Span::width`, `Buffer::set_string`, the widgets), so it is consistent.
+- Some Devanagari clusters are three columns wide (`त्रि`); an area narrower than a
+  grapheme cannot show it, and it is left out (as a wide symbol is in a one-column area).
