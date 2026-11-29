@@ -152,3 +152,32 @@ output identical (checked by hashes of the output or by the existing tests):
 Not chosen: `Table` (the time is building 5 000 `Line`s, which the immediate-mode API
 asks for; drawing touches only the visible rows), tweens and actions (microseconds),
 Sixel (looked at last, see below; it was made fast in Phases 10 and 15), the CPU picture of Glide (example code, not the engine).
+
+## Results
+
+Every optimization was measured with the old build (the commit before it) and the new
+one run interleaved, at least twice; the tables give the averages of those runs (the
+laptop's speed changed by up to 2 × over the day, so only interleaved numbers are
+compared).
+
+### 1. Kitty and iTerm2 encoding
+
+Pixels are turned into bytes in room made up front (`Canvas::to_bytes`), base64 writes
+whole groups of three bytes into room made up front, and Kitty encodes each chunk of
+the payload straight into the output instead of encoding the whole payload and copying it
+into chunks. The output is byte for byte the same: a hash of the Kitty (PNG, zlib and
+raw, placed and virtual, opaque and not) and iTerm2 output of 12 showcase frames scaled to
+2000 × 1180, and of base64 for lengths 0 to 49, did not change.
+
+| Scenario | Before | After | Speed-up |
+| --- | ---: | ---: | ---: |
+| Kitty PNG, showcase frame 2000 × 1180 (average of 12) | 11.8 ms | 9.0 ms | 1.31 × |
+| Kitty raw RGB, same frames | 15.8 ms | 6.3 ms | 2.5 × |
+| Kitty zlib, same frames | 18.1 ms | 15.1 ms | 1.20 × |
+| iTerm2, same frames | 11.2 ms | 9.0 ms | 1.24 × |
+| `perf` Kitty, every pixel changes: flush | 15.9 ms | 13.4 ms | 1.19 × |
+| `perf` Kitty, moving sprite: flush | 2.29 ms | 1.97 ms | 1.16 × |
+| Relay `--bench`, Kitty, per frame | 7.30 ms | 6.21 ms | 1.18 × |
+
+The rest of a full Kitty frame is the PNG compression itself (fdeflate, about 5 ms for a
+showcase frame); Sixel, measured alongside, did not change.

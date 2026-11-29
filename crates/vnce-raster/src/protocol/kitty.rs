@@ -90,12 +90,11 @@ pub fn transmit_and_place_with(
     out: &mut Vec<u8>,
 ) {
     let (keys, data) = encode(canvas, options);
-    let payload = base64::encode(&data);
     let first = format!(
         "a=T,{keys},i={},c={},r={},C=1,q=2,z={}",
         placement.id, placement.columns, placement.rows, placement.z_index,
     );
-    write_chunks(&first, &payload, out);
+    write_chunks(&first, &data, out);
 }
 
 /// Transmits `canvas` as image `id` with a virtual placement of `columns` × `rows` cells
@@ -110,19 +109,23 @@ pub fn transmit_virtual(
     out: &mut Vec<u8>,
 ) {
     let (keys, data) = encode(canvas, options);
-    let payload = base64::encode(&data);
     let first = format!("a=T,U=1,{keys},i={id},c={columns},r={rows},q=2");
-    write_chunks(&first, &payload, out);
+    write_chunks(&first, &data, out);
 }
 
-/// Writes `payload` in chunks; the first one carries the `first` keys.
-fn write_chunks(first: &str, payload: &[u8], out: &mut Vec<u8>) {
-    let chunks: Vec<&[u8]> = if payload.is_empty() {
+/// Writes `data` in chunks; the first one carries the `first` keys.
+///
+/// `data` is base64-encoded straight into `out`, one chunk at a time: a chunk of [`CHUNK`]
+/// symbols is the encoding of exactly `CHUNK / 4 * 3` bytes, so no copy of the whole
+/// payload is made.
+fn write_chunks(first: &str, data: &[u8], out: &mut Vec<u8>) {
+    let chunks: Vec<&[u8]> = if data.is_empty() {
         vec![&[]]
     } else {
-        payload.chunks(CHUNK).collect()
+        data.chunks(CHUNK / 4 * 3).collect()
     };
     let last = chunks.len() - 1;
+    out.reserve(data.len().div_ceil(3) * 4 + chunks.len() * 16 + first.len());
     for (index, chunk) in chunks.into_iter().enumerate() {
         let more = u8::from(index < last);
         out.extend_from_slice(b"\x1b_G");
@@ -132,14 +135,13 @@ fn write_chunks(first: &str, payload: &[u8], out: &mut Vec<u8>) {
             let _ = write!(out, "m={more}");
         }
         out.push(b';');
-        out.extend_from_slice(chunk);
+        base64::encode_into(chunk, out);
         out.extend_from_slice(b"\x1b\\");
     }
 }
 
 /// The format keys (`f`, `o`, `s`, `v`) and the bytes to send.
 fn encode(canvas: &Canvas, options: Options) -> (String, Vec<u8>) {
-    let opaque = options.rgb_when_opaque && canvas.pixels().iter().all(|p| p.a == 255);
     let size = format!("s={},v={}", canvas.width(), canvas.height());
     #[cfg(feature = "png")]
     if options.compression == Compression::Png {
@@ -148,14 +150,9 @@ fn encode(canvas: &Canvas, options: Options) -> (String, Vec<u8>) {
             return ("f=100".to_owned(), png);
         }
     }
-    let mut raw = Vec::with_capacity(canvas.pixels().len() * if opaque { 3 } else { 4 });
-    for p in canvas.pixels() {
-        if opaque {
-            raw.extend_from_slice(&[p.r, p.g, p.b]);
-        } else {
-            raw.extend_from_slice(&[p.r, p.g, p.b, p.a]);
-        }
-    }
+    // Checked after the PNG case, which finds out by itself whether the image is opaque.
+    let opaque = options.rgb_when_opaque && canvas.is_opaque();
+    let raw = canvas.to_bytes(opaque);
     let format = if opaque { 24 } else { 32 };
     if options.compression == Compression::Zlib {
         let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&raw, COMPRESSION_LEVEL);

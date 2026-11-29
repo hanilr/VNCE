@@ -215,6 +215,31 @@ impl Canvas {
         &mut self.pixels
     }
 
+    /// Returns `true` if every pixel is fully opaque.
+    pub(crate) fn is_opaque(&self) -> bool {
+        self.pixels.iter().all(|p| p.a == 255)
+    }
+
+    /// The pixels as bytes, row by row: `r, g, b` per pixel when `rgb`, else
+    /// `r, g, b, a` (for encoders).
+    pub(crate) fn to_bytes(&self, rgb: bool) -> Vec<u8> {
+        // Writing into room made up front lets the compiler copy without a length check
+        // per pixel (several times faster than pushing for large pictures).
+        if rgb {
+            let mut bytes = vec![0; self.pixels.len() * 3];
+            for (out, p) in bytes.chunks_exact_mut(3).zip(&self.pixels) {
+                out.copy_from_slice(&[p.r, p.g, p.b]);
+            }
+            bytes
+        } else {
+            let mut bytes = vec![0; self.pixels.len() * 4];
+            for (out, p) in bytes.chunks_exact_mut(4).zip(&self.pixels) {
+                out.copy_from_slice(&[p.r, p.g, p.b, p.a]);
+            }
+            bytes
+        }
+    }
+
     /// The pixel at `(x, y)`, or `None` if out of bounds.
     #[must_use]
     pub fn get(&self, x: u32, y: u32) -> Option<Rgba> {

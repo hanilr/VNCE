@@ -4,23 +4,27 @@ const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
 
 /// Appends the base64 encoding of `data` to `out`.
 pub fn encode_into(data: &[u8], out: &mut Vec<u8>) {
-    out.reserve(data.len().div_ceil(3) * 4);
     let symbol = |index: u32| ALPHABET[(index & 0x3f) as usize];
-    for chunk in data.chunks(3) {
-        let b = [
-            chunk[0],
-            chunk.get(1).copied().unwrap_or(0),
-            chunk.get(2).copied().unwrap_or(0),
-        ];
-        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
-        out.push(symbol(n >> 18));
-        out.push(symbol(n >> 12));
-        out.push(if chunk.len() > 1 {
-            symbol(n >> 6)
-        } else {
-            b'='
-        });
-        out.push(if chunk.len() > 2 { symbol(n) } else { b'=' });
+    // Whole groups of three bytes are written into room made up front (no growing or
+    // length checks per byte, which made this several times slower); the last one or two
+    // bytes get padding.
+    let whole = data.chunks_exact(3);
+    let rest = whole.remainder();
+    let start = out.len();
+    out.resize(start + data.len() / 3 * 4, 0);
+    for (chunk, symbols) in whole.zip(out[start..].chunks_exact_mut(4)) {
+        let n = (u32::from(chunk[0]) << 16) | (u32::from(chunk[1]) << 8) | u32::from(chunk[2]);
+        symbols.copy_from_slice(&[symbol(n >> 18), symbol(n >> 12), symbol(n >> 6), symbol(n)]);
+    }
+    if !rest.is_empty() {
+        let b = [rest[0], rest.get(1).copied().unwrap_or(0), 0];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8);
+        out.extend_from_slice(&[
+            symbol(n >> 18),
+            symbol(n >> 12),
+            if rest.len() > 1 { symbol(n >> 6) } else { b'=' },
+            b'=',
+        ]);
     }
 }
 
@@ -76,5 +80,17 @@ mod tests {
         }
         let all: Vec<u8> = (0..=255).collect();
         assert_eq!(decode(&encode(&all)), all);
+    }
+
+    #[test]
+    fn appends_after_existing_bytes() {
+        for len in 0..10 {
+            let data: Vec<u8> = (0..len).map(|i: u8| i.wrapping_mul(37)).collect();
+            let mut out = b"head:".to_vec();
+            encode_into(&data, &mut out);
+            assert_eq!(&out[..5], b"head:");
+            assert_eq!(out.len(), 5 + data.len().div_ceil(3) * 4);
+            assert_eq!(decode(&out[5..]), data);
+        }
     }
 }
