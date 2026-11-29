@@ -176,3 +176,22 @@ marks overlap; Hangul written as conjoining jamo shows the jamo side by side. Th
 missing symbol lists the system's fonts (well under a second on the test machine in a
 release build; about 10 s for a scan of every font in a debug build), and a new fallback
 font takes up to a few hundred milliseconds to load.
+
+### 4. Pixel fonts
+
+- The built-in 5 × 7 font gained 375 glyphs (table `EXTENDED` in `vnce-raster/src/font.rs`):
+  Latin-1 letters and symbols, all of Latin Extended-A, Greek (with tonos and dialytika)
+  and Cyrillic (Russian, Ukrainian, Belarusian, Serbian, Macedonian; also `Ґ ґ`).
+  Accented Latin letters were generated from five-row bases and marks (the mark in the
+  top two rows, or one row and a gap for dots and bars as the Turkish letters have it;
+  letters with a cedilla or ogonek are raised one row), the rest drawn by hand, then all
+  checked by eye in a 5 × enlarged picture. The existing ASCII and Turkish glyphs did not
+  change.
+- `Font::from_bdf(text)`: a BDF parser without dependencies. The cell is the most common
+  advance; glyphs advancing about twice as far are wide; glyphs keep the file's baseline;
+  encodings are taken as Unicode code points; broken files give a `FontError`.
+- `Font::from_ttf(bytes, px)` (feature `ttf` of `vnce-raster` and of `vnce`, with
+  `fontdue`): every character of the font, lit where it covers half a pixel or more; the
+  cell is as wide as `M` (else the most common advance) and as tall as the font's line.
+- Fonts now have wide glyphs (`Font::is_wide`): they take two cells in `measure` and
+  `Canvas::text`, as in a terminal. Fonts from text art have none.

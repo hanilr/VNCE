@@ -143,8 +143,10 @@ Own rasterizer in `vnce_raster::Canvas`: Bresenham and anti-aliased (Wu) lines, 
 circles, triangles with a top-left fill rule and per-vertex gradients, sprite blitting,
 `Replace` / `Alpha` / `Add` / `Multiply` blending, clipping and PNG loading.
 `Font` draws fixed-width bitmap text through the same clipping and blending: a built-in
-5×7 font (printable ASCII and the Turkish letters, designed for the engine), custom fonts
-from text art, integer scaling for titles.
+5×7 font (printable ASCII and the Turkish letters, designed for the engine; since Phase 22
+also Latin-1, Latin Extended-A, Greek and Cyrillic), custom fonts from text art, BDF
+bitmap fonts and, with the `ttf` feature, TrueType / OpenType fonts rasterized at a pixel
+size (wide glyphs take two cells), integer scaling for titles.
 Optional parallelism may be added later. (Phase 12: scaling large images runs on several
 threads; drawing itself stays on one.)
 

@@ -42,6 +42,9 @@ game = ["dep:vnce-game"]
 audio = ["dep:vnce-audio"]
 # OGG Vorbis decoding for `vnce_audio`.
 ogg = ["audio", "vnce-audio/ogg"]
+# Bitmap fonts rasterized from TrueType and OpenType fonts (`vnce_raster::Font::from_ttf`),
+# for text in any script on a canvas. Pure Rust.
+ttf = ["vnce-raster/ttf"]
 # GPU rendering with wgpu (`vnce::vnce_gpu`). Off by default: wgpu is a large dependency.
 gpu = ["dep:vnce-gpu"]
 # A native window (`vnce::vnce_window`): `vnce::run` opens games in their own window

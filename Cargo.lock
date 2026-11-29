@@ -2310,6 +2310,7 @@ dependencies = [
 name = "vnce-raster"
 version = "0.3.1"
 dependencies = [
+ "fontdue",
  "miniz_oxide 0.8.9",
  "png",
  "unicode-width",
