@@ -296,33 +296,47 @@ impl Mixer {
     /// (mono gets left and right averaged, extra channels stay silent). `out` is
     /// overwritten. Never allocates.
     pub fn render(&mut self, out: &mut [f32], channels: u16) {
+        /// Frames mixed at a time: each voice renders a whole block before the next one,
+        /// which keeps its state in registers (the sums are the same, in the same order).
+        const BLOCK: usize = 256;
         let channels = usize::from(channels.max(1));
         let gain = if self.muted { 0.0 } else { self.master };
         let groups = self.groups;
-        for frame in out.chunks_mut(channels) {
-            let (mut left, mut right) = (0.0_f32, 0.0_f32);
+        for block in out.chunks_mut(channels * BLOCK) {
+            let frames = block.len().div_ceil(channels);
+            let mut sums = [(0.0_f32, 0.0_f32); BLOCK];
             for voice in &mut self.voices {
-                let (l, r) = voice.next(groups[voice.group as usize]);
-                left += l;
-                right += r;
+                let group = groups[voice.group as usize];
+                voice.mix(group, &mut sums[..frames]);
             }
-            let (left, right) = (limit(left * gain), limit(right * gain));
-            match frame {
-                [mono] => *mono = f32::midpoint(left, right),
-                [l, r, rest @ ..] => {
-                    *l = left;
-                    *r = right;
-                    rest.fill(0.0);
-                }
-                [] => {}
+            for (frame, &(left, right)) in block.chunks_mut(channels).zip(&sums) {
+                Self::write_frame(frame, limit(left * gain), limit(right * gain));
             }
         }
         self.voices.retain(|v| !v.finished());
+    }
+
+    /// Writes one mixed frame into the `channels` samples of `frame`.
+    fn write_frame(frame: &mut [f32], left: f32, right: f32) {
+        match frame {
+            [mono] => *mono = f32::midpoint(left, right),
+            [l, r, rest @ ..] => {
+                *l = left;
+                *r = right;
+                rest.fill(0.0);
+            }
+            [] => {}
+        }
     }
 }
 
 impl Voice {
     /// The next output frame of this voice, and advances it.
+    ///
+    /// The mixer used it for every frame before Phase 21; [`Voice::mix`] does the same
+    /// for a block of frames. It is kept for the tests, which check that both give the
+    /// same samples.
+    #[cfg(test)]
     #[allow(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -370,6 +384,60 @@ impl Voice {
         (left * level * left_gain, right * level * right_gain)
     }
 
+    /// Adds the next `sums.len()` output frames of this voice to `sums` (what `next`
+    /// gives frame by frame, with the sound's data looked up once).
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        clippy::cast_precision_loss,
+        reason = "positions are non-negative frame indices of a sound"
+    )]
+    fn mix(&mut self, group: f32, sums: &mut [(f32, f32)]) {
+        let sound = &self.sound;
+        let frames = sound.frames();
+        let end = frames as f64;
+        // Balance: the far side gets quieter, the center is unchanged.
+        let left_gain = (1.0 - self.pan).min(1.0);
+        let right_gain = (1.0 + self.pan).min(1.0);
+        for (sum_left, sum_right) in sums {
+            if self.finished() || frames == 0 {
+                *sum_left += 0.0;
+                *sum_right += 0.0;
+                continue;
+            }
+            let index = self.position as usize;
+            let fraction = (self.position - index as f64) as f32;
+            let (l0, r0) = sound.frame(index);
+            let next = if index + 1 < frames {
+                index + 1
+            } else if self.looping {
+                0
+            } else {
+                usize::MAX
+            };
+            let (l1, r1) = sound.frame(next);
+            let left = l0 + (l1 - l0) * fraction;
+            let right = r0 + (r1 - r0) * fraction;
+            // Move the level towards its target.
+            if self.level < self.target {
+                self.level = (self.level + self.ramp).min(self.target);
+            } else if self.level > self.target {
+                self.level = (self.level - self.ramp).max(self.target);
+            }
+            let level = self.level * group;
+            self.position += self.step;
+            if self.position >= end {
+                if self.looping {
+                    self.position %= end;
+                } else {
+                    self.position = f64::INFINITY;
+                }
+            }
+            *sum_left += left * level * left_gain;
+            *sum_right += right * level * right_gain;
+        }
+    }
+
     fn finished(&self) -> bool {
         self.position.is_infinite() || (self.stopping && self.level <= 0.0)
     }
@@ -400,6 +468,70 @@ mod tests {
         let mut out = vec![1.0; frames * 2];
         mixer.render(&mut out, 2);
         out.chunks(2).map(|f| (f[0], f[1])).collect()
+    }
+
+    /// The mixer before Phase 21: every voice gives one frame at a time.
+    fn render_frame_by_frame(mixer: &mut Mixer, out: &mut [f32], channels: u16) {
+        let channels = usize::from(channels.max(1));
+        let gain = if mixer.muted { 0.0 } else { mixer.master };
+        let groups = mixer.groups;
+        for frame in out.chunks_mut(channels) {
+            let (mut left, mut right) = (0.0_f32, 0.0_f32);
+            for voice in &mut mixer.voices {
+                let (l, r) = voice.next(groups[voice.group as usize]);
+                left += l;
+                right += r;
+            }
+            Mixer::write_frame(frame, limit(left * gain), limit(right * gain));
+        }
+        mixer.voices.retain(|v| !v.finished());
+    }
+
+    /// Mixing in blocks gives exactly the samples of mixing one frame at a time (as the
+    /// mixer did before Phase 21), for every channel count and odd buffer lengths.
+    #[test]
+    fn blocks_mix_exactly_like_single_frames() {
+        let setup = || {
+            let mut mixer = Mixer::new(1000);
+            let ramp: Vec<f32> = (0..700_u16)
+                .map(|i| (f32::from(i) * 0.37).sin() * 0.9)
+                .collect();
+            let mono = Sound::mono(1000, ramp.clone());
+            let stereo = Sound::from_samples(2, 1500, ramp);
+            mixer.play(&mono, PlayOptions::default());
+            mixer.play(
+                &stereo,
+                PlayOptions {
+                    looping: true,
+                    speed: 1.3,
+                    pan: 0.4,
+                    fade_in: Duration::from_millis(50),
+                    ..PlayOptions::music()
+                },
+            );
+            let id = mixer.play(
+                &mono,
+                PlayOptions {
+                    speed: 0.7,
+                    pan: -0.8,
+                    volume: 2.5,
+                    ..PlayOptions::default()
+                },
+            );
+            mixer.stop(id, Duration::from_millis(300));
+            mixer.set_group_volume(Group::Music, 0.6);
+            mixer.set_master_volume(0.8);
+            mixer
+        };
+        for channels in [1_u16, 2, 3] {
+            let len = 1001 * usize::from(channels) + 1;
+            let mut whole = vec![9.0; len];
+            setup().render(&mut whole, channels);
+            let mut single = vec![9.0; len];
+            render_frame_by_frame(&mut setup(), &mut single, channels);
+            let bits = |samples: &[f32]| samples.iter().map(|s| s.to_bits()).collect::<Vec<_>>();
+            assert_eq!(bits(&whole), bits(&single), "{channels} channels");
+        }
     }
 
     fn close(a: f32, b: f32) -> bool {

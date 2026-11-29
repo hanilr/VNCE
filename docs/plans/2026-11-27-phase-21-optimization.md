@@ -215,3 +215,21 @@ Tried and dropped: keeping the bytes of the transforms between renders instead o
 buffer every frame (no difference outside the noise, 0.860 → 0.856 ms for 2000 meshes).
 The readback's conversion of rows into pixels was left as it is: the readback of a full
 HD picture (about 1 ms, 0.6 ms pipelined) is mostly the copy and the wait for the GPU.
+
+### 4. The mixer
+
+`Mixer::render` mixes blocks of 256 frames: each voice adds a whole block to the sums
+(`Voice::mix`, with the sound and the pan looked up once) before the next voice. The
+sums are made in the same order as before, so the output is bit for bit the same; a new
+test compares it with the old frame-by-frame mixer (kept for the test) for mono, stereo
+and three channels with looping, resampling, fades and a stop. It still never
+allocates (the block's sums are on the stack).
+
+| Scenario (`perf --features audio`, per second of sound) | Before | After | Speed-up |
+| --- | ---: | ---: | ---: |
+| Mixer, 32 voices | 5.07 ms | 3.75 ms | 1.35 × |
+| Mixer, 32 voices at another speed | 5.07 ms | 3.73 ms | 1.36 × |
+
+Blocks alone, with each voice still giving one frame at a time through `Voice::next`,
+were 5 % slower; the gain comes from the loop over a voice's frames. (The baseline above
+was 11 ms on the slower morning run; the before / after numbers here are interleaved.)
