@@ -1,9 +1,10 @@
 # Plan: Phase 24 — Mobile platforms (Android and iOS)
 
 **Date:** 2026-11-25
-**Status:** In progress since 2026-11-29 (the user asked on 2026-11-25 for mobile as a
-platform; put on hold on 2026-11-29 and started again the same day; the plan details
-below were approved on 2026-11-29)
+**Status:** Done on 2026-11-29 on the branch `phase-24-mobile` (the user asked on
+2026-11-25 for mobile as a platform; put on hold on 2026-11-29 and started again the same
+day; the plan details below were approved on 2026-11-29). Not yet tried on a phone (see
+Results).
 
 ## Goal
 
@@ -102,3 +103,34 @@ never been built for them and has no touch input.
 5. On-screen controls.
 6. Packaging (Gradle, cargo-ndk), the APK job, the shipping guide.
 7. The showcases by touch, docs, changelog, closing.
+
+## Results (2026-11-29)
+
+- **Step 2** (ecf010d): `vnce_window::android::{run, open}` with the app's
+  `AndroidApp`; `open_with` takes any event loop; the surface is dropped on `suspended`
+  and made again on `resumed`; iOS compiles and `open` returns an error there. CI checks
+  `aarch64-linux-android` and `aarch64-apple-ios` builds and runs on `phase-*` branches.
+  Both mobile builds passed on the first try.
+- **Step 3** (3337a8e): `vnce_game::set_data_root`, set by `vnce::android::run` to the
+  app's internal data path; tested in a test binary of its own (the setting is global).
+- **Step 4** (8084579): `Event::Touch`, `InputState::touches` / `touch` (tested); the
+  window turns touches into events and, on Android and iOS only, the first finger into
+  the left mouse button (desktop systems already do that, so doing it there too would
+  double the clicks).
+- **Step 5** (be727c3): `vnce_ui::TouchControls` (a d-pad and buttons, `TOUCH_PAD`) and
+  `Context::feed_event`; a test drives an `ActionMap` through the real game loop with
+  touch events.
+- **Step 6** (29b5ce9): `mobile/android` (the game crate with `android_main` and a
+  desktop example, the Gradle project around `NativeActivity`, a README); the CI job
+  builds the library with `cargo-ndk` (the runner's newest NDK), packs it with Gradle
+  8.14 and AGP 8.7, and keeps `app-debug.apk` (4.5 MB) as an artifact; the shipping
+  guide's "Phones and tablets".
+- **Step 7** (d86e5db): the platformer's on-screen controls; touch in chapter 12; README,
+  ARCHITECTURE and the changelog.
+
+Not verified: nothing has run on a phone or an emulator yet (no installs on this
+machine, by the user's choice). The APK from CI can be installed with
+`adb install app-debug.apk` once a phone is at hand; things to check then: start-up,
+drawing, touch and the on-screen controls, rotating, going to the background and back,
+the save file, sound (`audio` is not in the demo yet). Safe areas (notches) are not
+handled (`winit` 0.30 has no API for them).
