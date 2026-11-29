@@ -4,8 +4,8 @@
 **Status:** Done on 2026-11-29 (the user asked on 2026-11-27 to make the documentation
 and tutorial work the last phase; it takes over the earlier Phase 21 plan, which stays in
 [`2026-11-25-phase-21-docs-and-publishing.md`](2026-11-25-phase-21-docs-and-publishing.md);
-the plan details below were approved on 2026-11-29). The wiki page waits for its first
-page to be created on GitHub (see Results).
+the plan details below were approved on 2026-11-29). The wiki's `Home` page points to
+the documentation (see Results).
 
 ## Goal
 
@@ -143,6 +143,8 @@ shipping guide, Phase 26), the mouse ("The mouse" in chapter 2, Phase 27). Phase
   which `VNCE_WINDOW_SCREENSHOT` cannot reach because the games open on their title
   screens), the features, a first program, the chapters, every example; the README shows
   the same pictures from their raw URLs (so crates.io shows them).
-- **The wiki** was turned on (`has_wiki`) with the user's approval, but GitHub creates a
-  wiki's git repository only when its first page is saved on the web; the `Home` page
-  that points to the documentation waits for that.
+- **The wiki** was turned on (`has_wiki`) with the user's approval. GitHub creates a
+  wiki's git repository only when its first page is saved on the web, so the user
+  created one; its `Home` page was then replaced with links to the front page, the
+  tutorial, the shipping guide, the architecture and docs.rs (released 0.5.1 already
+  had the front page).
