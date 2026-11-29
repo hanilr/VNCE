@@ -1,9 +1,10 @@
 # Plan: Phase 21 — Optimization
 
 **Date:** 2026-11-27
-**Status:** Planned, waiting for the user's approval to start (the user asked on
-2026-11-27 to make Phase 21 an optimization phase; the earlier Phase 21 plan, documentation
-and publishing, moved to [Phase 28](2026-11-27-phase-28-docs-and-tutorial.md))
+**Status:** Approved on 2026-11-29, in progress (the user asked on 2026-11-27 to make
+Phase 21 an optimization phase; the earlier Phase 21 plan, documentation and publishing,
+moved to [Phase 28](2026-11-27-phase-28-docs-and-tutorial.md)). The user approved the
+whole phase at once, including the choice of targets from the measurements below.
 
 ## Goal
 
@@ -62,3 +63,92 @@ map), it is proposed to the user first, with the numbers.
 - Window scenarios need a real window and GPU, so they run locally, not in CI.
 - Optimizations may not change the public API; if one would, it is asked first.
 - MSRV stays 1.87.
+
+## Baseline (step 1)
+
+Measured on 2026-11-29 on the user's laptop (Windows 11, RTX 5070 laptop GPU, Vulkan),
+release builds. Commands:
+
+- `cargo run --release --example perf --features audio,gpu` (terminal, images, canvas,
+  scaling, game toolkit, widgets, audio, GPU);
+- `cargo test -p vnce-window --release -- --ignored --nocapture perf` (the window
+  renderer, a new ignored test);
+- `relay`, `isle` and `glide` with `-- --bench` and `-- --bench --cpu`.
+
+New `perf` scenarios, ms per frame (audio: ms per second of sound):
+
+| Scenario | Time |
+| --- | ---: |
+| 20 000 particles: spawn the dead ones | 0.007 |
+| 20 000 particles: update | 0.054 |
+| 20 000 particles: draw on 400 × 240 | 0.83 |
+| A* 256 × 256 with 25 % walls, corner to corner, 4 neighbors | 2.47 |
+| A* 256 × 256, 8 neighbors | 2.81 |
+| 10 000 tweens | 0.061 |
+| 16 actions × 4 bindings, 3 queries each | 0.004 |
+| Table, 1000 rows × 5 columns (built and drawn) | 0.85 |
+| List, 1000 rows | 0.22 |
+| Paragraph, 12 KB of wrapped text in 200 × 60 | 1.30 |
+| Mixer, 32 voices (per second of sound) | 11.0 |
+| Mixer, 32 voices at another speed (resampled) | 9.9 |
+| Decode WAV, 16-bit stereo (per second of sound) | 0.10 |
+| Kitty, every pixel of a 2000 × 1180 picture changes: flush | 19.6 (4.4 MB) |
+| Sixel, every pixel changes: flush | 40.9 (4.6 MB) |
+| GPU shader + immediate readback, 400 × 240 / 1920 × 1080 | 0.13 / 1.01 |
+| GPU shader + pipelined readback, 400 × 240 / 1920 × 1080 | 0.09 / 0.61 |
+| 2000 meshes 400 × 240: build the draws / render + readback | 0.10 / 0.71 |
+
+Window renderer (200 × 60 cells, 16 px font), `build` = time in
+`Renderer::render`, `frame` = with the wait for the GPU:
+
+| Scenario | build | frame |
+| --- | ---: | ---: |
+| Text on all 12 000 cells | 0.58 | 0.70 |
+| Picture 400 × 240, every pixel changes | 0.19 | 0.32 |
+| Picture 1600 × 960, every pixel changes | 1.11 | 1.36 |
+| Picture 1600 × 960, a moving sprite | 1.00 | 1.16 |
+
+Showcase benches, ms per frame (GPU pictures / CPU pictures):
+
+| Display method | Relay | Isle | Glide (world) |
+| --- | ---: | ---: | ---: |
+| Half blocks | 1.16 / 0.96 | 0.95 / 0.98 | 2.87 (1.86) / 3.45 (2.73) |
+| Sextants | 2.57 / 2.46 | 2.28 / 2.31 | 5.66 (2.03) / 6.32 (3.38) |
+| Braille | 2.66 / 2.78 | 2.27 / 2.34 | 6.32 (2.98) / 8.24 (5.25) |
+| Kitty | 7.02 / 10.02 | 9.32 / 9.90 | 36.06 (14.42) / 48.65 (30.55) |
+| Sixel | 14.48 / 21.40 | 15.88 / 27.11 | 36.69 (14.30) / 62.40 (35.85) |
+
+**The earlier fast paths (step 4 done early):** the terminal, image and canvas scenarios
+of Phases 12 and 15 were run again. The terminal and image numbers match the Phase 12
+and 15 results. The canvas numbers were about 1.6 × slower than the Phase 12 results, so
+the Phase 12 commit (`ff6eff1`) was built in a separate worktree and measured on the same
+machine the same day: it gives the same numbers as today (for example 200 anti-aliased
+lines 2.49 ms then, 2.45 ms now), so nothing became slower; the laptop is slower than on
+the day of Phase 12 (power and heat), not the code.
+
+## Chosen targets (step 1)
+
+The largest costs per frame first, then clear waste found while measuring. Each keeps the
+output identical (checked by hashes of the output or by the existing tests):
+
+1. **Kitty and iTerm2 encoding** (the largest cost in the benches: a full-screen picture
+   that changes every frame costs 9 to 20 ms). Pixels were turned into bytes by pushing
+   one pixel at a time, the base64 encoder pushed one byte at a time, and Kitty copied the
+   whole base64 payload once more into its chunks. PNG stays the format: on 41 frames of
+   the showcases scaled to 2000 × 1180 it was both faster and smaller than zlib (626 ms
+   and 36 MB against 967 ms and 56 MB).
+2. **The window renderer:** every cell looked up its glyph with a new `String` (12 000
+   allocations per frame); picture rows were turned into bytes one pixel at a time.
+3. **GPU readback:** the read rows are turned into pixels one pixel at a time; the mesh
+   transforms are written into a new buffer every frame.
+4. **The mixer:** every output frame asks every voice for one sample; mixing voice by
+   voice into the block keeps the work of one voice together (same sums in the same
+   order).
+5. **Paragraph:** the whole text is wrapped every frame even when only the visible rows
+   are drawn.
+6. **A\*:** the open list holds wide entries and the cost and parent maps use `usize`.
+7. **Particles:** drawing goes through the general rectangle fill for every particle.
+
+Not chosen: `Table` (the time is building 5 000 `Line`s, which the immediate-mode API
+asks for; drawing touches only the visible rows), tweens and actions (microseconds),
+Sixel (looked at last, see below; it was made fast in Phases 10 and 15), the CPU picture of Glide (example code, not the engine).

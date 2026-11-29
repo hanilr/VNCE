@@ -7,10 +7,16 @@
 //! ```sh
 //! cargo run --release --example perf
 //! cargo run --release --example perf -- --frames 1000   # more frames, steadier numbers
+//! cargo run --release --example perf --features audio,gpu   # also sound and the GPU
 //! ```
 //!
 //! The numbers are averages per frame (or per call). They are used to compare changes on
 //! the same machine; see `docs/plans/2026-11-25-phase-12-optimization.md`.
+//!
+//! The game toolkit and the widgets are measured with the default features, sound with
+//! `audio` and the GPU with `gpu` (see `docs/plans/2026-11-27-phase-21-optimization.md`).
+//! The native window is measured by an ignored test of `vnce-window`:
+//! `cargo test -p vnce-window --release -- --ignored --nocapture perf`.
 
 // Measurement code converts freely between pixel coordinates and floats; every value stays
 // far inside the target ranges.
@@ -90,6 +96,29 @@ fn main() -> io::Result<()> {
     println!();
     println!("Scaling:");
     scaling_scenarios(frames.div_ceil(10));
+    #[cfg(feature = "game")]
+    {
+        println!();
+        println!("Game toolkit ({frames} frames):");
+        toolkit::scenarios(frames);
+    }
+    #[cfg(feature = "ui")]
+    {
+        println!();
+        println!("Widgets ({COLUMNS}×{ROWS} cells, {frames} frames):");
+        widgets::scenarios(frames);
+    }
+    #[cfg(feature = "audio")]
+    {
+        println!();
+        println!("Audio (48 kHz stereo, per second of sound):");
+        audio::scenarios();
+    }
+    #[cfg(feature = "gpu")]
+    {
+        println!();
+        gpu::scenarios(frames.div_ceil(3));
+    }
     Ok(())
 }
 
@@ -227,13 +256,14 @@ fn terminal_scenarios(frames: u32) -> io::Result<()> {
 
 /// Full-screen images shown with Kitty and Sixel, at the size of
 /// `Frame::image_pixel_size` (as Relay draws them, so nothing is scaled): a still picture,
-/// and the same picture with a moving sprite.
+/// the same picture with a moving sprite, and a picture that changes everywhere (as a GPU
+/// scene does).
 /// `render` is the time spent inside the draw closure (`Frame::draw_image`); `flush` is the
 /// rest of the frame (planning and encoding).
 fn image_scenarios(frames: u32) -> io::Result<()> {
     let area = Rect::new(0, 0, COLUMNS, ROWS);
     for protocol in [GraphicsProtocol::Kitty, GraphicsProtocol::Sixel] {
-        for moving in [false, true] {
+        for change in ["still", "moving sprite", "every pixel changes"] {
             let mut terminal = sink_terminal(ColorDepth::TrueColor)?;
             terminal.set_graphics_mode(GraphicsMode::Protocol(protocol));
             let mut size = (0, 0);
@@ -246,10 +276,14 @@ fn image_scenarios(frames: u32) -> io::Result<()> {
             terminal.backend_mut().bytes = 0;
             let (mut render, mut total) = (Duration::ZERO, Duration::ZERO);
             for frame in 0..frames {
-                if moving {
-                    canvas.pixels_mut().copy_from_slice(background.pixels());
-                    let x = (frame * 7 % (canvas.width() - 40)) as i32;
-                    canvas.fill_rect(x, 300, 40, 40, Rgba::rgb(255, 255, 255));
+                match change {
+                    "moving sprite" => {
+                        canvas.pixels_mut().copy_from_slice(background.pixels());
+                        let x = (frame * 7 % (canvas.width() - 40)) as i32;
+                        canvas.fill_rect(x, 300, 40, 40, Rgba::rgb(255, 255, 255));
+                    }
+                    "every pixel changes" => gradient(&mut canvas, frame + 1),
+                    _ => {}
                 }
                 let start = Instant::now();
                 terminal.draw(|f| {
@@ -260,10 +294,7 @@ fn image_scenarios(frames: u32) -> io::Result<()> {
                 total += start.elapsed();
             }
             let bytes = terminal.backend().bytes;
-            let name = format!(
-                "{protocol:?}, {}",
-                if moving { "moving sprite" } else { "still" }
-            );
+            let name = format!("{protocol:?}, {change}");
             report(&format!("{name}: render"), frames, render, None);
             report(
                 &format!("{name}: flush"),
@@ -388,5 +419,427 @@ fn scaling_scenarios(frames: u32) {
             }
             report(&format!("{quality}: {name}"), frames, start.elapsed(), None);
         }
+    }
+}
+
+/// Particles, path finding, tweens and input bindings.
+#[cfg(feature = "game")]
+mod toolkit {
+    use std::hint::black_box;
+    use std::time::{Duration, Instant};
+
+    use vnce::vnce_game::{ActionMap, Emitter, Neighbors, Pathfinder, Rng, Spread, Tween};
+    use vnce::vnce_raster::{BlendMode, Canvas, Rgba};
+    use vnce::vnce_runtime::InputState;
+    use vnce::vnce_term::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+
+    use super::report;
+
+    /// One frame at 60 frames per second.
+    const DT: Duration = Duration::from_micros(16_667);
+
+    pub fn scenarios(frames: u32) {
+        particles(frames);
+        paths(frames.div_ceil(10));
+        tweens(frames);
+        actions(frames);
+    }
+
+    /// 20 000 particles kept alive (dead ones are replaced every frame), moved and drawn
+    /// on a 400×240 canvas.
+    fn particles(frames: u32) {
+        const COUNT: usize = 20_000;
+        let mut rng = Rng::new(21);
+        let mut emitter = Emitter::new()
+            .spread(Spread::Circle)
+            .speed(20.0, 80.0)
+            .life(0.5, 2.0)
+            .gravity([0.0, 30.0, 0.0])
+            .drag(0.5)
+            .colors([Rgba::rgb(255, 200, 80), Rgba::rgb(255, 120, 40)])
+            .end_color(Rgba::rgb(80, 20, 10))
+            .size(2.0, 1.0)
+            .max(COUNT);
+        let mut canvas = Canvas::new(400, 240);
+        canvas.set_blend_mode(BlendMode::Alpha);
+        emitter.burst(&mut rng, [200.0, 120.0, 0.0], COUNT);
+        let (mut spawn, mut update, mut draw) = (Duration::ZERO, Duration::ZERO, Duration::ZERO);
+        for _ in 0..frames {
+            let start = Instant::now();
+            emitter.burst(&mut rng, [200.0, 120.0, 0.0], COUNT - emitter.len());
+            spawn += start.elapsed();
+            let start = Instant::now();
+            emitter.update(DT);
+            update += start.elapsed();
+            canvas.clear(Rgba::BLACK);
+            let start = Instant::now();
+            emitter.draw(&mut canvas, |[x, y, _]| Some((x, y, 1.0)));
+            draw += start.elapsed();
+        }
+        black_box(&canvas);
+        report("20 000 particles: spawn the dead ones", frames, spawn, None);
+        report("20 000 particles: update", frames, update, None);
+        report("20 000 particles: draw on 400×240", frames, draw, None);
+    }
+
+    /// A* corner to corner on a 256×256 map with random walls (a quarter of the cells).
+    fn paths(calls: u32) {
+        const SIZE: usize = 256;
+        let mut rng = Rng::new(7);
+        let mut walls = vec![false; SIZE * SIZE];
+        for wall in &mut walls {
+            *wall = rng.chance(0.25);
+        }
+        walls[0] = false;
+        walls[SIZE * SIZE - 1] = false;
+        let free = |(x, y): (usize, usize)| !walls[y * SIZE + x];
+        for (name, neighbors) in [
+            ("A* 256×256, 4 neighbors", Neighbors::Four),
+            ("A* 256×256, 8 neighbors", Neighbors::Eight),
+        ] {
+            let finder = Pathfinder::new(SIZE, SIZE).neighbors(neighbors);
+            let mut found = 0;
+            let start = Instant::now();
+            for _ in 0..calls {
+                let path = finder.find((0, 0), (SIZE - 1, SIZE - 1), |_, to| free(to).then_some(1));
+                found += usize::from(black_box(path).is_some());
+            }
+            report(name, calls, start.elapsed(), None);
+            if found == 0 {
+                println!("    (no path on this map)");
+            }
+        }
+    }
+
+    /// 10 000 tweens of a position, updated every frame.
+    fn tweens(frames: u32) {
+        let mut tweens: Vec<Tween<[f32; 2]>> = (0..10_000)
+            .map(|i| {
+                let i = i as f32;
+                Tween::new([i, 0.0], [0.0, i], Duration::from_secs(3))
+            })
+            .collect();
+        let start = Instant::now();
+        for _ in 0..frames {
+            let mut sum = 0.0;
+            for tween in &mut tweens {
+                sum += tween.update(DT)[0];
+            }
+            black_box(sum);
+        }
+        report("10 000 tweens", frames, start.elapsed(), None);
+    }
+
+    /// 16 actions with four key bindings each, all queried every frame (as a game with
+    /// many controls does), while two keys are held.
+    fn actions(frames: u32) {
+        let mut map = ActionMap::new();
+        for action in 0..16_u8 {
+            for key in 0..3_u8 {
+                map.add(action, char::from(b'a' + (action * 3 + key) % 26));
+            }
+            map.add(action, KeyCode::F(action + 1));
+        }
+        let mut input = InputState::new(true, Duration::from_millis(500));
+        let now = Instant::now();
+        for code in [KeyCode::Char('d'), KeyCode::F(5)] {
+            let event = Event::Key(KeyEvent {
+                code,
+                modifiers: KeyModifiers::NONE,
+                kind: KeyEventKind::Press,
+            });
+            input.handle_event(&event, now);
+        }
+        let start = Instant::now();
+        for _ in 0..frames {
+            let mut held = 0;
+            for action in 0..16_u8 {
+                held += usize::from(map.is_down(action, &input));
+                held += usize::from(map.was_pressed(action, &input));
+                held += map.value(action, &input) as usize;
+            }
+            black_box(held);
+        }
+        report(
+            "16 actions × 4 bindings, 3 queries each",
+            frames,
+            start.elapsed(),
+            None,
+        );
+    }
+}
+
+/// Widgets with many rows, built and drawn every frame (immediate mode).
+#[cfg(feature = "ui")]
+mod widgets {
+    use std::hint::black_box;
+    use std::time::Instant;
+
+    use vnce::vnce_core::{Buffer, Rect, Size};
+    use vnce::vnce_ui::{
+        Block, Borders, Constraint, List, ListState, Paragraph, StatefulWidget, Table, TableState,
+        Widget,
+    };
+
+    use super::{COLUMNS, ROWS, report};
+
+    pub fn scenarios(frames: u32) {
+        let area = Rect::new(0, 0, COLUMNS, ROWS);
+        let mut buffer = Buffer::empty(Size::new(COLUMNS, ROWS));
+        let rows: Vec<[String; 5]> = (0..1000_u32)
+            .map(|i| {
+                [
+                    format!("{i}"),
+                    format!("player-{i:04}"),
+                    format!("{}", i * 37 % 1000),
+                    "a longer cell that is cut to its column".to_owned(),
+                    format!("{:.2}", f64::from(i) / 7.0),
+                ]
+            })
+            .collect();
+
+        let mut state = TableState::default();
+        state.select(Some(500));
+        let start = Instant::now();
+        for _ in 0..frames {
+            buffer.clear();
+            let table = Table::new(
+                rows.iter().map(|row| row.iter().map(String::as_str)),
+                [
+                    Constraint::Length(6),
+                    Constraint::Length(14),
+                    Constraint::Length(6),
+                    Constraint::Fill(1),
+                    Constraint::Length(8),
+                ],
+            )
+            .header(["#", "Name", "Score", "Note", "Ratio"])
+            .block(Block::new().borders(Borders::ALL).title("Scores"));
+            table.render(area, &mut buffer, &mut state);
+        }
+        black_box(&buffer);
+        report(
+            "table, 1000 rows × 5 columns",
+            frames,
+            start.elapsed(),
+            None,
+        );
+
+        let mut state = ListState::with_selected(Some(500));
+        let start = Instant::now();
+        for _ in 0..frames {
+            buffer.clear();
+            let list = List::new(rows.iter().map(|row| row[1].as_str()))
+                .highlight_symbol("> ")
+                .block(Block::new().borders(Borders::ALL).title("Players"));
+            list.render(area, &mut buffer, &mut state);
+        }
+        black_box(&buffer);
+        report("list, 1000 rows", frames, start.elapsed(), None);
+
+        let text = "The quick brown fox jumps over the lazy dog, again and again. ".repeat(200);
+        let start = Instant::now();
+        for _ in 0..frames {
+            buffer.clear();
+            Paragraph::new(text.as_str())
+                .wrap(true)
+                .block(Block::new().borders(Borders::ALL))
+                .render(area, &mut buffer);
+        }
+        black_box(&buffer);
+        report(
+            "paragraph, 12 KB of wrapped text",
+            frames,
+            start.elapsed(),
+            None,
+        );
+    }
+}
+
+/// Mixing and decoding sound.
+#[cfg(feature = "audio")]
+mod audio {
+    use std::hint::black_box;
+    use std::time::{Duration, Instant};
+
+    use vnce::vnce_audio::{MAX_VOICES, Mixer, PlayOptions, Preset, Sound, Synth};
+
+    use super::report;
+
+    const RATE: u32 = 48_000;
+
+    pub fn scenarios() {
+        const SECONDS: u32 = 10;
+        let effect = Synth::preset(Preset::Laser, 1).render(RATE);
+        // A stereo loop of 2 s.
+        let samples = (0..RATE * 4)
+            .map(|i| (i as f32 * 0.01).sin() * 0.3)
+            .collect();
+        let music = Sound::from_samples(2, RATE, samples);
+        for (name, speed) in [("same rate", 1.0), ("other speed (resampled)", 1.3)] {
+            let mut mixer = Mixer::new(RATE);
+            mixer.play(&music, PlayOptions::music());
+            for i in 1..MAX_VOICES {
+                let options = PlayOptions {
+                    looping: true,
+                    speed,
+                    pan: (i as f32 / MAX_VOICES as f32) * 2.0 - 1.0,
+                    volume: 0.1,
+                    ..PlayOptions::default()
+                };
+                mixer.play(&effect, options);
+            }
+            assert_eq!(mixer.playing(), MAX_VOICES);
+            // 10 ms blocks, as an audio device asks for them.
+            let mut out = vec![0.0; 2 * RATE as usize / 100];
+            let start = Instant::now();
+            for _ in 0..SECONDS * 100 {
+                mixer.render(&mut out, 2);
+                black_box(&out);
+            }
+            report(
+                &format!("mixer, {MAX_VOICES} voices, {name}"),
+                SECONDS,
+                start.elapsed(),
+                None,
+            );
+        }
+
+        let wav = music.to_wav();
+        let start = Instant::now();
+        let mut decoded = Duration::ZERO;
+        for _ in 0..20 {
+            let sound = Sound::decode(&wav).expect("a valid WAV");
+            decoded += sound.duration();
+            black_box(sound);
+        }
+        let seconds = decoded.as_secs_f64().round() as u32;
+        report("decode WAV, 16-bit stereo", seconds, start.elapsed(), None);
+    }
+}
+
+/// Rendering on the GPU and reading the pictures back.
+#[cfg(feature = "gpu")]
+mod gpu {
+    use std::time::{Duration, Instant};
+
+    use vnce::vnce_gpu::{
+        Gpu, GpuOptions, Mat4, Mesh, MeshDraw, MeshRenderer, MeshRendererOptions, Readback,
+        RenderTarget, ShaderQuad, Vertex,
+    };
+    use vnce::vnce_raster::{Canvas, Rgba};
+
+    use super::report;
+
+    const SHADE: &str = "
+fn shade(uv: vec2<f32>, time: f32, resolution: vec2<f32>) -> vec4<f32> {
+    let wave = 0.5 + 0.5 * sin(uv.x * 20.0 + time) * cos(uv.y * 14.0 - time);
+    return vec4<f32>(uv.x, wave, uv.y, 1.0);
+}
+";
+
+    /// Sizes measured: a cell picture, a small image, HD and full HD.
+    const SIZES: [(u32, u32); 4] = [(200, 120), (400, 240), (1280, 720), (1920, 1080)];
+
+    pub fn scenarios(frames: u32) {
+        let gpu = match Gpu::new(GpuOptions::default()) {
+            Ok(gpu) => gpu,
+            Err(error) => {
+                println!("GPU: skipped ({error})");
+                return;
+            }
+        };
+        println!("GPU ({}, {frames} frames):", gpu.info());
+        let shader = ShaderQuad::new(&gpu, SHADE).expect("a valid shader");
+        let mut canvas = Canvas::new(0, 0);
+        for (width, height) in SIZES {
+            for readback in [Readback::Immediate, Readback::Pipelined] {
+                let mut target = RenderTarget::new(&gpu, width, height).with_readback(readback);
+                for frame in 0..3 {
+                    shader.render(&gpu, &target, frame as f32, frame);
+                    target.read_into(&gpu, &mut canvas).expect("readback");
+                }
+                let start = Instant::now();
+                for frame in 0..frames {
+                    shader.render(&gpu, &target, frame as f32 / 60.0, frame);
+                    target.read_into(&gpu, &mut canvas).expect("readback");
+                }
+                report(
+                    &format!("shader + {readback:?} readback, {width}×{height}"),
+                    frames,
+                    start.elapsed(),
+                    None,
+                );
+            }
+        }
+
+        // Many small meshes: the per-draw cost of `MeshRenderer`.
+        let cube = cube(&gpu);
+        for count in [10, 500, 2000] {
+            let mut renderer = MeshRenderer::new(&gpu, MeshRendererOptions::default());
+            let target = RenderTarget::new(&gpu, 400, 240);
+            let projection = Mat4::perspective(1.0, target.aspect(), 0.1, 100.0)
+                * Mat4::look_at([0.0, 8.0, 20.0], [0.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+            let mut target = target;
+            let (mut build, mut total) = (Duration::ZERO, Duration::ZERO);
+            for frame in 0..frames + 3 {
+                let start = Instant::now();
+                let t = frame as f32 / 60.0;
+                let draws: Vec<MeshDraw<'_>> = (0..count)
+                    .map(|i| {
+                        let i = i as f32;
+                        let at = [
+                            (i * 0.37) % 16.0 - 8.0,
+                            (i * 0.11) % 4.0,
+                            (i * 0.23) % 10.0 - 5.0,
+                        ];
+                        let model = Mat4::translation(at) * Mat4::rotation_y(t + i);
+                        MeshDraw::new(&cube, projection, model)
+                    })
+                    .collect();
+                let ready = start.elapsed();
+                renderer.render(&gpu, &target, Rgba::BLACK, &draws);
+                target.read_into(&gpu, &mut canvas).expect("readback");
+                if frame >= 3 {
+                    build += ready;
+                    total += start.elapsed();
+                }
+            }
+            report(
+                &format!("{count} meshes 400×240: build the draws"),
+                frames,
+                build,
+                None,
+            );
+            report(
+                &format!("{count} meshes 400×240: render + readback"),
+                frames,
+                total.saturating_sub(build),
+                None,
+            );
+        }
+    }
+
+    /// A unit cube, one color, lit.
+    fn cube(gpu: &Gpu) -> Mesh {
+        let mut vertices = Vec::new();
+        let mut indices = Vec::new();
+        for axis in 0..3 {
+            for sign in [-1.0_f32, 1.0] {
+                let mut normal = [0.0; 3];
+                normal[axis] = sign;
+                let (u, v) = ((axis + 1) % 3, (axis + 2) % 3);
+                let base = vertices.len() as u32;
+                for (su, sv) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+                    let mut p = [0.0; 3];
+                    p[axis] = 0.5 * sign;
+                    p[u] = 0.5 * su;
+                    p[v] = 0.5 * sv;
+                    vertices.push(Vertex::lit(p, normal, Rgba::rgb(200, 120, 60)));
+                }
+                indices.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
+            }
+        }
+        Mesh::new(gpu, &vertices, &indices)
     }
 }

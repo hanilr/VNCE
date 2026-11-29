@@ -979,4 +979,105 @@ mod tests {
         assert_eq!(sharp, Rgba::rgb(255, 0, 0));
         assert!(smooth.b > 0, "{smooth:?}");
     }
+
+    /// Measurements of the window's per-frame work (Phase 21), not a check. Run with
+    /// `cargo test -p vnce-window --release -- --ignored --nocapture perf`. `build` is
+    /// the time spent in `Renderer::render` (building the cells, uploads, recording the
+    /// draws); `frame` adds the wait for the GPU.
+    #[test]
+    #[ignore = "a measurement; run it by hand on a real GPU"]
+    fn perf() {
+        use std::time::{Duration, Instant};
+
+        const FRAMES: u32 = 300;
+        let Ok(gpu) = Gpu::new(GpuOptions::default()) else {
+            eprintln!("skipped: no GPU adapter");
+            return;
+        };
+        println!("Window renderer ({}, {FRAMES} frames):", gpu.info());
+        let mut renderer = Renderer::new(gpu.device(), RenderTarget::FORMAT, 16.0);
+        let (cw, ch) = renderer.cell_size();
+        let (columns, rows) = (200_u16, 60_u16);
+        let (_, layout) = renderer.layout((cw * u32::from(columns), ch * u32::from(rows)));
+        let target = RenderTarget::new(&gpu, layout.target.0, layout.target.1);
+        let area = Rect::new(0, 0, columns, rows);
+        let report = |name: &str, build: Duration, frame: Duration| {
+            let ms = |d: Duration| d.as_secs_f64() * 1000.0 / f64::from(FRAMES);
+            println!(
+                "  {name:<46} build {:>7.3} ms  frame {:>7.3} ms",
+                ms(build),
+                ms(frame)
+            );
+        };
+        // `draw` prepares frame `n` and renders it, returning the time of the render.
+        let mut measure = |name: &str, draw: &mut dyn FnMut(u32, &mut Renderer) -> Duration| {
+            draw(0, &mut renderer);
+            let (mut build, mut total) = (Duration::ZERO, Duration::ZERO);
+            for frame in 1..=FRAMES {
+                let took = draw(frame, &mut renderer);
+                let start = Instant::now();
+                gpu.device()
+                    .poll(wgpu::PollType::wait_indefinitely())
+                    .unwrap();
+                build += took;
+                total += took + start.elapsed();
+            }
+            report(name, build, total);
+        };
+        let render = |renderer: &mut Renderer, view: &FrameView<'_>| {
+            let start = Instant::now();
+            renderer.render(gpu.device(), gpu.queue(), target.view(), view, layout);
+            start.elapsed()
+        };
+
+        // Text on every cell, in a few colors, changing every frame.
+        let mut buffer = Buffer::empty(Size::new(columns, rows));
+        let text = "The quick brown fox jumps over the lazy dog. 0123456789 ".repeat(4);
+        measure("text on all 12 000 cells", &mut |frame, renderer| {
+            for y in 0..rows {
+                let shade = ((u32::from(y) * 4 + frame) % 200) as u8;
+                let style = Style::new().fg(Color::rgb(55 + shade, 200, 255 - shade));
+                buffer.set_string(0, y, &text[(frame as usize % 7)..], style);
+            }
+            let view = FrameView {
+                buffer: &buffer,
+                images: Vec::new(),
+                full_redraw: false,
+                cell_pixels: (cw as u16, ch as u16),
+            };
+            render(renderer, &view)
+        });
+
+        // A full-window picture (400×240, as Relay draws) that changes everywhere, and a
+        // large one (1600×960) with only a moving sprite.
+        let empty = Buffer::empty(Size::new(columns, rows));
+        for (name, (width, height), sprite) in [
+            ("picture 400×240, every pixel changes", (400, 240), false),
+            ("picture 1600×960, every pixel changes", (1600, 960), false),
+            ("picture 1600×960, a moving sprite", (1600, 960), true),
+        ] {
+            let mut picture = Canvas::new(width, height);
+            measure(name, &mut |frame, renderer| {
+                if sprite {
+                    picture.clear(Rgba::rgb(20, 40, 80));
+                    let x = (frame * 9 % (width - 64)) as i32;
+                    picture.fill_rect(x, 400, 64, 64, Rgba::WHITE);
+                } else {
+                    let v = (frame % 256) as u8;
+                    picture.clear(Rgba::rgb(v, 255 - v, 128));
+                }
+                let view = FrameView {
+                    buffer: &empty,
+                    images: vec![ImageView::Pixels {
+                        area,
+                        canvas: &picture,
+                        changed: true,
+                    }],
+                    full_redraw: false,
+                    cell_pixels: (cw as u16, ch as u16),
+                };
+                render(renderer, &view)
+            });
+        }
+    }
 }
