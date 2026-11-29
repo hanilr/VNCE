@@ -48,8 +48,8 @@ cargo build --release --features window
 ```
 
 - **Windows:** ship the `.exe` (and any assets). An icon for the file itself needs a
-  resource compiler step (for example the `embed-resource` crate in a `build.rs`); the
-  window and taskbar icon come from `WindowOptions::icon`.
+  resource compiler step in the game's `build.rs` (see "Icons" below); the window and
+  taskbar icon come from `WindowOptions::icon`.
 - **macOS:** wrap the binary in an app bundle (`Game.app/Contents/MacOS/game` with an
   `Info.plist`), for example with `cargo bundle`. Build on a Mac (or in CI) for Apple
   silicon and Intel.
@@ -61,6 +61,46 @@ cargo build --release --features window
 
 The GPU drivers are found at run time (Vulkan, DX12, Metal or OpenGL); without a GPU,
 games with a CPU renderer still run.
+
+### Icons
+
+A window shows the VNCE icon (a white V with a red, a green and a blue pixel) until the
+game sets its own with `WindowOptions::icon`; `vnce_window::vnce_icon` gives the same
+picture. Windows and X11 show it in the title bar and the taskbar. The files of the
+icon and the logo are in [`assets/logo`](../assets/logo): `vnce-icon-{16,24,32,48}.png`,
+`vnce-logo-{64,256,512}.png` and `vnce-icon.ico` (16 to 256 pixels). Use them, or your
+own pictures at the same sizes. A game in a terminal has no icon of its own: the
+terminal's shows.
+
+- **Windows, the `.exe` file:** a library cannot change it; the game's `build.rs`
+  compiles the icon into the program, for example with `winresource` (it needs the
+  Windows SDK's resource compiler, installed with the MSVC build tools):
+
+  ```toml
+  [build-dependencies]
+  winresource = "0.1"
+  ```
+
+  ```rust,ignore
+  // build.rs
+  fn main() {
+      if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+          let mut resource = winresource::WindowsResource::new();
+          resource.set_icon("vnce-icon.ico"); // or your own .ico
+          resource.compile().expect("the icon is compiled into the program");
+      }
+  }
+  ```
+
+- **macOS:** the window takes the app bundle's icon. Put the PNGs in a `Game.iconset`
+  folder as `icon_16x16.png`, `icon_32x32.png`, `icon_256x256.png` and
+  `icon_512x512.png` (and the `@2x` sizes if you have them), run
+  `iconutil -c icns Game.iconset`, copy `Game.icns` into `Game.app/Contents/Resources`
+  and name it in the `Info.plist` (`CFBundleIconFile`).
+- **Linux:** Wayland takes the icon from the game's `.desktop` file (X11 shows the window
+  icon too). Install a PNG as `~/.local/share/icons/hicolor/48x48/apps/game.png` (and
+  `256x256`) and point a `game.desktop` file in `~/.local/share/applications` at it with
+  `Icon=game`.
 
 ## 4. Assets
 

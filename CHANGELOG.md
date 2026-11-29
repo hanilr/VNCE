@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The VNCE icon (Phase 26): windows that set no icon of their own show a white V with a
+  red, a green and a blue pixel (on Windows 16 pixels in the title bar, 48 in the
+  taskbar); `vnce_window::vnce_icon` gives the picture. The logo tool writes it at 16,
+  24, 32 and 48 pixels, drawn sharp at each size because the logo's thin lines vanish
+  that small, and `assets/logo/vnce-icon.ico` for games' `.exe` files.
+- The shipping guide explains icons for the `.exe` on Windows, macOS app bundles and
+  Linux `.desktop` files.
+
+### Changed
+
+- The logo tool gives the same pictures on every run (ties between colors no longer
+  depend on a hash map's order); the logo and banner changed in a few pixel blocks.
+
 ## [0.4.1] - 2026-11-29
 
 ### Added

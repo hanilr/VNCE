@@ -428,7 +428,7 @@ an `FpsOverlay` for debugging.
 25. **Phase 25:** Higher bit depths and sample rates for sound: research, then exact fades,
    sinc resampling and 64-bit float WAV — see
    [`plans/2026-11-25-phase-25-high-resolution-audio.md`](plans/2026-11-25-phase-25-high-resolution-audio.md).
-26. **Phase 26 (planned):** The VNCE logo as the default icon — see
+26. **Phase 26:** The VNCE icon as the default window icon — see
    [`plans/2026-11-25-phase-26-default-icon.md`](plans/2026-11-25-phase-26-default-icon.md).
 27. **Phase 27 (planned):** Better mouse support: pixel positions, picture coordinates,
    more buttons, drags, mouse look and cursor shapes — see
