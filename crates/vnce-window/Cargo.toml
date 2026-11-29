@@ -36,6 +36,10 @@ vnce-runtime.workspace = true
 vnce-term.workspace = true
 winit.workspace = true
 
+# Android: the app's event loop through its native activity (`android_main`).
+[target.'cfg(target_os = "android")'.dependencies]
+winit = { workspace = true, features = ["android-native-activity"] }
+
 [features]
 default = ["gamepad"]
 # Gamepads with `gilrs`. On Linux it needs the udev development files (`libudev-dev` on

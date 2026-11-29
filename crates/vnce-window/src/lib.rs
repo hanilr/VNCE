@@ -89,6 +89,16 @@ pub fn run<G: Game>(
     options: &WindowOptions,
 ) -> Result<(), RunError> {
     let (backend, driver) = open(options).map_err(std::io::Error::from)?;
+    run_in(backend, driver, game, config)
+}
+
+/// Runs `game` on an opened window.
+fn run_in<G: Game>(
+    backend: WindowBackend,
+    driver: WindowDriver,
+    game: &mut G,
+    config: RunConfig,
+) -> Result<(), RunError> {
     let capabilities = Capabilities {
         color_depth: ColorDepth::TrueColor,
         key_release_events: true,
@@ -97,4 +107,60 @@ pub fn run<G: Game>(
     let mut terminal = Terminal::new(backend, capabilities)?;
     terminal.enter_mode(config.terminal)?;
     vnce_runtime::run_with(game, config, terminal, driver)
+}
+
+/// Games on Android: the app's entry point hands its `AndroidApp` to [`android::run`].
+///
+/// ```ignore
+/// use vnce_window::android::AndroidApp;
+///
+/// #[unsafe(no_mangle)]
+/// fn android_main(app: AndroidApp) {
+///     let mut game = MyGame::new();
+///     let _ = vnce_window::android::run(app, &mut game, RunConfig::default(), &WindowOptions::default());
+/// }
+/// ```
+///
+/// The window fills the screen; rotating the phone or showing the keyboard arrives as a
+/// resize. While the app is in the background nothing is drawn, and the GPU surface is
+/// made again when it comes back.
+#[cfg(target_os = "android")]
+pub mod android {
+    use vnce_runtime::{Game, RunConfig, RunError};
+    use winit::event_loop::EventLoop;
+    use winit::platform::android::EventLoopBuilderExtAndroid;
+    pub use winit::platform::android::activity::AndroidApp;
+
+    use crate::{WindowBackend, WindowDriver, WindowError, WindowOptions};
+
+    /// Opens the app's window. See [`crate::open`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the event loop or the GPU surface cannot be made.
+    pub fn open(
+        app: AndroidApp,
+        options: &WindowOptions,
+    ) -> Result<(WindowBackend, WindowDriver), WindowError> {
+        let event_loop = EventLoop::builder()
+            .with_android_app(app)
+            .build()
+            .map_err(|e| WindowError(e.to_string()))?;
+        crate::window::open_with(event_loop, options)
+    }
+
+    /// Runs `game` in the app's window until it quits. See [`crate::run`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the configuration is invalid or the window cannot be opened.
+    pub fn run<G: Game>(
+        app: AndroidApp,
+        game: &mut G,
+        config: RunConfig,
+        options: &WindowOptions,
+    ) -> Result<(), RunError> {
+        let (backend, driver) = open(app, options).map_err(std::io::Error::from)?;
+        crate::run_in(backend, driver, game, config)
+    }
 }

@@ -1,9 +1,10 @@
-# Checks every push to main and every pull request on Windows, Linux and macOS.
+# Checks every push to main (and to phase branches) and every pull request on Windows,
+# Linux and macOS, and the mobile builds (Android, iOS).
 name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "phase-*"]
   pull_request:
 
 env:
@@ -40,6 +41,28 @@ jobs:
       - name: Test without default features
         run: cargo test --locked --workspace --no-default-features
       - run: cargo doc --locked --workspace --all-features --no-deps
+
+  # The mobile builds are checked, not run: phones are not available on CI. Android's
+  # target needs no NDK for `cargo check`; iOS builds on macOS.
+  mobile:
+    name: Mobile build (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: aarch64-linux-android
+          - os: macos-latest
+            target: aarch64-apple-ios
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo check --locked --target ${{ matrix.target }} -p vnce --features window,gpu
 
   msrv:
     name: Minimum Rust version (1.87)

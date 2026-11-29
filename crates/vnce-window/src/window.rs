@@ -3,6 +3,12 @@
 //!
 //! The driver pumps `winit`'s event loop from the engine's own game loop
 //! (`pump_app_events`), so the runtime's loop, timing and fixed updates stay as they are.
+//! iOS has no `pump_app_events` (its loop never returns), so windows are not opened there
+//! yet; Android pumps like the desktop and drops the GPU surface while the app is in the
+//! background.
+
+// On iOS the window is not opened yet, so most of this module is unused there.
+#![cfg_attr(target_os = "ios", allow(dead_code, unused_imports))]
 
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
@@ -26,6 +32,7 @@ use winit::dpi::LogicalSize;
 use winit::event::{DeviceEvent, DeviceId, ElementState, Ime, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::keyboard::{ModifiersState, PhysicalKey};
+#[cfg(not(target_os = "ios"))]
 use winit::platform::pump_events::EventLoopExtPumpEvents;
 use winit::window::{CursorGrabMode, Fullscreen, Icon, Window, WindowId};
 
@@ -174,7 +181,12 @@ impl WindowOptions {
 )]
 struct State {
     window: Arc<Window>,
+    /// The `wgpu` instance, to make the surface again after the app comes back from the
+    /// background (Android destroys it there).
+    instance: wgpu::Instance,
     surface: wgpu::Surface<'static>,
+    /// Set while the app is in the background: nothing is drawn.
+    suspended: bool,
     config: wgpu::SurfaceConfiguration,
     view_format: wgpu::TextureFormat,
     device: wgpu::Device,
@@ -499,8 +511,34 @@ impl State {
         }
     }
 
+    /// The app went to the background (Android, iOS): the surface may not be used until
+    /// it comes back.
+    fn suspend(&mut self) {
+        self.suspended = true;
+    }
+
+    /// The app came back: the window's surface is made again, as Android destroyed the old
+    /// one. Nothing happens on systems that never suspend.
+    fn resume(&mut self) {
+        if !self.suspended {
+            return;
+        }
+        if let Ok(surface) = self.instance.create_surface(Arc::clone(&self.window)) {
+            self.surface = surface;
+            self.suspended = false;
+            if self.resize() {
+                self.events
+                    .push_back(Event::Resize(Size::new(self.grid.0, self.grid.1)));
+            }
+        }
+    }
+
     /// Draws a frame and shows it.
     fn present(&mut self, frame: &FrameView<'_>) -> io::Result<()> {
+        if self.suspended {
+            // In the background: the frame is skipped.
+            return Ok(());
+        }
         let texture = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(texture)
             | wgpu::CurrentSurfaceTexture::Suboptimal(texture) => texture,
@@ -626,6 +664,10 @@ struct App {
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_some() {
+            // Back from the background (Android): draw on a new surface.
+            if let Some(state) = &self.state {
+                state.borrow_mut().resume();
+            }
             return;
         }
         let options = &self.options;
@@ -653,6 +695,12 @@ impl ApplicationHandler for App {
     fn window_event(&mut self, _event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         if let Some(state) = &self.state {
             state.borrow_mut().handle(event);
+        }
+    }
+
+    fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
+        if let Some(state) = &self.state {
+            state.borrow_mut().suspend();
         }
     }
 
@@ -742,8 +790,11 @@ impl Driver for WindowDriver {
                 return Ok(Some(event));
             }
         }
+        #[cfg(not(target_os = "ios"))]
         self.event_loop
             .pump_app_events(Some(timeout), &mut self.app);
+        #[cfg(target_os = "ios")]
+        let _ = timeout;
         let mut state = self.state.borrow_mut();
         let state = &mut *state;
         // Gamepads are read after the wait too, so a button pressed during it arrives at
@@ -781,8 +832,28 @@ impl From<WindowError> for io::Error {
 /// Returns an error when there is no display, no GPU that can draw to the window, or the
 /// window cannot be created.
 pub fn open(options: &WindowOptions) -> Result<(WindowBackend, WindowDriver), WindowError> {
-    let error = |e: &dyn std::fmt::Display| WindowError(e.to_string());
-    let mut event_loop = EventLoop::new().map_err(|e| error(&e))?;
+    #[cfg(target_os = "ios")]
+    {
+        let _ = options;
+        Err(WindowError(
+            "iOS is not supported yet: its event loop cannot be pumped from the game loop"
+                .to_owned(),
+        ))
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        let event_loop = EventLoop::new().map_err(|e| WindowError(e.to_string()))?;
+        open_with(event_loop, options)
+    }
+}
+
+/// Opens a window with an event loop made by the caller (for example Android's, made from
+/// the app). See [`open`].
+#[cfg(not(target_os = "ios"))]
+pub(crate) fn open_with(
+    mut event_loop: EventLoop<()>,
+    options: &WindowOptions,
+) -> Result<(WindowBackend, WindowDriver), WindowError> {
     let mut app = App {
         options: options.clone(),
         window: None,
@@ -855,9 +926,12 @@ fn gpu_state(window: &Arc<Window>, options: &WindowOptions) -> Result<State, Str
     };
     let px = (options.font_size * window.scale_factor() as f32).round();
     let renderer = Renderer::new(&device, view_format, px);
+    let instance = gpu.instance().clone();
     let mut state = State {
         window: Arc::clone(window),
+        instance,
         surface,
+        suspended: false,
         config,
         view_format,
         device,
