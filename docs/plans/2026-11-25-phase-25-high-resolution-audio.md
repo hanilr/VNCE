@@ -3,7 +3,8 @@
 **Date:** 2026-11-25
 **Status:** Research done on 2026-11-29 (the user asked on 2026-11-25 to research whether
 higher bit depths can be supported, and started the research on 2026-11-29); the report
-is at the end. Waiting for the user's decision on the recommendations.
+is at the end. On 2026-11-29 the user approved recommendations 1, 2 and 3; they are
+being implemented (see "Implementation" below).
 
 ## Goal
 
@@ -185,3 +186,25 @@ per minute of stereo at 48 kHz in `f32` (44 MiB at 96 kHz).
 Sources for the other engines: the Godot class reference of
 `AudioStreamPlaybackResampled` (docs.godotengine.org), FMOD's `FMOD_DSP_RESAMPLER`
 reference, and rodio's `conversions/sample_rate.rs` (docs.rs).
+
+## Implementation (approved 2026-11-29: recommendations 1, 2 and 3)
+
+No new dependencies. Steps, one commit each:
+
+1. **Exact fades and 64-bit float WAV:** a voice's level, target and ramp are kept in
+   `f64` (the sample math stays `f32`); `Sound::decode` reads 64-bit float WAV files into
+   `f32` samples.
+2. **Better resampling:**
+   - `Sound::resampled(rate, looping)`: a windowed-sinc converter (Kaiser window, 16 zero
+     crossings each side, 256 table phases with linear interpolation between them,
+     cutoff at 95 % of the lower Nyquist frequency). Looping sounds wrap around at their
+     ends, so the loop seam stays clean. Rates outside 1 kHz – 768 kHz are left to the
+     mixer.
+   - `Audio::prepare(&sound, looping)` converts a sound to the device rate on the game
+     thread and keeps the result while the sound exists; `Audio::play` / `play_with` use
+     it, so a 44.1 kHz sound is converted once, at its first play (or earlier with
+     `prepare`, for long music during loading).
+   - The mixer interpolates with a cubic (Catmull-Rom) curve instead of a line for
+     speeds other than 1 and for sounds the mixer still has to convert (`Mixer` used
+     without `Audio`); at speed 1 with the right rate, samples are copied exactly.
+3. **Docs, measurements again with the new code, changelog, closing.**

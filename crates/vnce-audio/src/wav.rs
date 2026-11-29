@@ -22,7 +22,7 @@ struct Format {
     bits: u16,
 }
 
-/// Decodes PCM (8, 16, 24 or 32-bit integer) and IEEE float (32-bit) WAV files, plain or
+/// Decodes PCM (8, 16, 24 or 32-bit integer) and IEEE float (32 or 64-bit) WAV files, plain or
 /// `WAVE_FORMAT_EXTENSIBLE`. A truncated data chunk keeps its complete frames.
 pub(crate) fn decode(bytes: &[u8]) -> Result<Sound, DecodeError> {
     if bytes.get(..4) != Some(b"RIFF") || bytes.get(8..12) != Some(b"WAVE") {
@@ -83,6 +83,18 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<Sound, DecodeError> {
         (true, 32) => data
             .chunks_exact(4)
             .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+            .collect(),
+        (true, 64) => data
+            .chunks_exact(8)
+            .map(|c| {
+                let value = f64::from_le_bytes([c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]]);
+                #[allow(
+                    clippy::cast_possible_truncation,
+                    reason = "the mixer works in f32, far below its precision limit"
+                )]
+                let value = value as f32;
+                value
+            })
             .collect(),
         (float, bits) => {
             let kind = if float { "float" } else { "integer" };
@@ -172,7 +184,7 @@ mod tests {
 
     #[test]
     fn every_supported_sample_format() {
-        let cases: [(u16, u16, Vec<u8>, [f32; 2]); 5] = [
+        let cases: [(u16, u16, Vec<u8>, [f32; 2]); 6] = [
             (1, 8, vec![0, 192], [-1.0, 0.5]),
             (
                 1,
@@ -198,6 +210,15 @@ mod tests {
                     .flat_map(|v| v.to_le_bytes())
                     .collect(),
                 [0.25, -0.75],
+            ),
+            (
+                3,
+                64,
+                [0.125_f64, -1.0]
+                    .iter()
+                    .flat_map(|v| v.to_le_bytes())
+                    .collect(),
+                [0.125, -1.0],
             ),
         ];
         for (tag, bits, data, expected) in cases {

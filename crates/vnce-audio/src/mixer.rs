@@ -76,10 +76,12 @@ struct Voice {
     pan: f32,
     looping: bool,
     group: Group,
-    /// Current level, moving towards `target` by `ramp` per output frame.
-    level: f32,
-    target: f32,
-    ramp: f32,
+    /// Current level, moving towards `target` by `ramp` per output frame. In `f64`: the
+    /// tiny steps of a long fade add up to a visible drift in `f32` (a 60 s fade ended a
+    /// second early).
+    level: f64,
+    target: f64,
+    ramp: f64,
     /// Removed when the level reaches zero (stopping with a fade).
     stopping: bool,
 }
@@ -174,7 +176,7 @@ impl Mixer {
                 self.voices.swap_remove(oldest);
             }
         }
-        let volume = finite_or(options.volume, 1.0).max(0.0);
+        let volume = f64::from(finite_or(options.volume, 1.0).max(0.0));
         let speed = finite_or(options.speed, 1.0).clamp(0.01, 100.0);
         let fade_frames = self.frames_of(options.fade_in);
         let (level, ramp) = if fade_frames == 0.0 {
@@ -224,7 +226,7 @@ impl Mixer {
     pub fn set_volume(&mut self, id: VoiceId, volume: f32, fade: Duration) {
         let frames = self.frames_of(fade);
         if let Some(voice) = self.voices.iter_mut().find(|v| v.id == id && !v.stopping) {
-            voice.target = finite_or(volume, 1.0).max(0.0);
+            voice.target = f64::from(finite_or(volume, 1.0).max(0.0));
             if frames == 0.0 {
                 voice.level = voice.target;
                 voice.ramp = 0.0;
@@ -288,8 +290,8 @@ impl Mixer {
         clippy::cast_possible_truncation,
         reason = "frame counts of fades are small"
     )]
-    fn frames_of(&self, duration: Duration) -> f32 {
-        (duration.as_secs_f64() * f64::from(self.sample_rate)).round() as f32
+    fn frames_of(&self, duration: Duration) -> f64 {
+        (duration.as_secs_f64() * f64::from(self.sample_rate)).round()
     }
 
     /// Mixes the next frames into `out`: interleaved samples for `channels` channels
@@ -368,7 +370,7 @@ impl Voice {
         } else if self.level > self.target {
             self.level = (self.level - self.ramp).max(self.target);
         }
-        let level = self.level * group;
+        let level = self.level as f32 * group;
         // Balance: the far side gets quieter, the center is unchanged.
         let left_gain = (1.0 - self.pan).min(1.0);
         let right_gain = (1.0 + self.pan).min(1.0);
@@ -424,7 +426,7 @@ impl Voice {
             } else if self.level > self.target {
                 self.level = (self.level - self.ramp).max(self.target);
             }
-            let level = self.level * group;
+            let level = self.level as f32 * group;
             self.position += self.step;
             if self.position >= end {
                 if self.looping {
@@ -627,6 +629,31 @@ mod tests {
         let left: Vec<f32> = render(&mut mixer, 3).iter().map(|f| f.0).collect();
         assert!(close(left[0], 0.25) && close(left[1], 0.0), "{left:?}");
         assert_eq!(mixer.playing(), 0);
+    }
+
+    /// A 60 s fade at 48 kHz (2.88 million tiny steps) is halfway after 30 s and ends
+    /// after 60 s.
+    #[test]
+    fn long_fades_end_on_time() {
+        let mut mixer = Mixer::new(48_000);
+        let sound = Sound::mono(48_000, vec![0.5; 48_000]);
+        mixer.play(
+            &sound,
+            PlayOptions {
+                looping: true,
+                fade_in: Duration::from_secs(60),
+                ..PlayOptions::default()
+            },
+        );
+        let mut out = vec![0.0; 48_000];
+        let mut levels = Vec::new();
+        for _ in 0..61 {
+            mixer.render(&mut out, 1);
+            levels.push(out[out.len() - 1] / 0.5);
+        }
+        assert!((levels[29] - 0.5).abs() < 1e-5, "{}", levels[29]);
+        assert!(levels[58] < 0.99999, "{}", levels[58]);
+        assert!((levels[59] - 1.0).abs() < 1e-6, "{}", levels[59]);
     }
 
     #[test]
