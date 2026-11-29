@@ -39,6 +39,9 @@
 //!
 //! The API is stable: it follows Semantic Versioning from 1.0.0 on (see `docs/STABILITY.md`).
 
+// docs.rs shows which feature each item needs.
+#![cfg_attr(docsrs, feature(doc_cfg))]
+
 /// Core types: geometry, colors, styles, cells and buffers.
 #[doc(inline)]
 pub use vnce_core as core;

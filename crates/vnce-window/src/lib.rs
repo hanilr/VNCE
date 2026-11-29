@@ -48,6 +48,8 @@
 //!
 //! This crate is part of the **Variation** ecosystem.
 
+// docs.rs shows which feature each item needs.
+#![cfg_attr(docsrs, feature(doc_cfg))]
 // Pixel sizes, cell coordinates and colors are converted freely; every value stays far
 // inside the target ranges (cells are at most 65 535, pictures at most a few thousand
 // pixels).

@@ -46,3 +46,7 @@ default = ["gamepad"]
 # Gamepads with `gilrs`. On Linux it needs the udev development files (`libudev-dev` on
 # Debian / Ubuntu, `systemd-devel` on Fedora).
 gamepad = ["dep:gilrs"]
+
+# docs.rs documents every optional feature.
+[package.metadata.docs.rs]
+all-features = true

@@ -34,3 +34,7 @@ vnce-core.workspace = true
 
 [dev-dependencies]
 unicode-width.workspace = true
+
+# docs.rs documents every optional feature.
+[package.metadata.docs.rs]
+all-features = true

@@ -19,6 +19,9 @@
 //!
 //! This crate is part of the **Variation** ecosystem.
 
+// docs.rs shows which feature each item needs.
+#![cfg_attr(docsrs, feature(doc_cfg))]
+
 pub mod build;
 mod error;
 mod name;
