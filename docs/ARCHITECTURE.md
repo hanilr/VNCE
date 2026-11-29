@@ -443,7 +443,7 @@ an `FpsOverlay` for debugging.
 27. **Phase 27:** Better mouse support: pixel positions, picture coordinates,
    more buttons, drags, mouse look and cursor shapes — see
    [`plans/2026-11-26-phase-27-mouse.md`](plans/2026-11-26-phase-27-mouse.md).
-28. **Phase 28 (planned, last):** Documentation, the tutorial and a front page — see
+28. **Phase 28:** Documentation, the tutorial and a front page — see
    [`plans/2026-11-27-phase-28-docs-and-tutorial.md`](plans/2026-11-27-phase-28-docs-and-tutorial.md).
 
 Each phase gets its own plan in [`plans/`](plans/) before implementation starts.

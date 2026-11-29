@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Documentation (Phase 28): tutorial chapters 9 (the GPU), 10 (3D), 11 (a game in a
+  window), 12 (gamepads and mouse look) and 13 (text in every language), isometric
+  worlds in chapter 5, hover and the wheel in chapter 6; every code block is compiled
+  with the features it needs.
+- A front page (`docs/index.md`) with pictures of the showcases, the features, how to
+  start, the tutorial and every example; the README shows the pictures too.
+
+### Fixed
+
+- `Gpu::new` creates the process's GPU once when threads ask at the same time (creating
+  several devices at once crashed the software Vulkan driver on the CI once).
+
+### Changed
+
+- The crate docs of `vnce`, `vnce_window`, `vnce_ui` and `vnce_game` describe the mouse,
+  gamepads, hover and the icon of the latest phases, and point to the tutorial.
+
 ## [0.5.0] - 2026-11-29
 
 ### Added

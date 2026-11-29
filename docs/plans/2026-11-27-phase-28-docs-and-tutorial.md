@@ -1,11 +1,11 @@
 # Plan: Phase 28 — Documentation, the tutorial and a front page
 
 **Date:** 2026-11-27
-**Status:** In progress since 2026-11-29 (the user asked on 2026-11-27 to make the
-documentation and tutorial work the last phase; it takes over the earlier Phase 21 plan,
-which stays in
+**Status:** Done on 2026-11-29 (the user asked on 2026-11-27 to make the documentation
+and tutorial work the last phase; it takes over the earlier Phase 21 plan, which stays in
 [`2026-11-25-phase-21-docs-and-publishing.md`](2026-11-25-phase-21-docs-and-publishing.md);
-the plan details below were approved on 2026-11-29)
+the plan details below were approved on 2026-11-29). The wiki page waits for its first
+page to be created on GitHub (see Results).
 
 ## Goal
 
@@ -118,3 +118,31 @@ shipping guide, Phase 26), the mouse ("The mouse" in chapter 2, Phase 27). Phase
 8. README, shipping guide, ARCHITECTURE, rustdoc, example comments.
 9. The flaky GPU test.
 10. The front page and its pictures, the wiki page, changelog, closing.
+
+## Results (2026-11-29)
+
+- **Chapters 9–13** (6c782f2, 9e4bca2, 4e08bf2, 6b0d0c0, 80e752a): the GPU (a full-screen
+  shader shown at the picture's real size, own render passes, pipelined readback), 3D
+  (math tested on the CPU, a flat-shaded mesh, light, fog, the CPU fallback), a game in a
+  window (options, settings, the icon, screenshots), gamepads and mouse look (tested with
+  simulated pad events), text in every language (graphemes and wide characters tested,
+  fonts, input methods). The tutorial module compiles chapters 9 and 10 with `gpu`, 11
+  with `window` and 13 with `ttf`; blocks that open a window or need a GPU are `no_run`.
+- **Chapter 5 and 6, the index** (c03c7d0): isometric worlds (projection with heights,
+  back-to-front order and picking, tested), hover and the wheel on widgets.
+- **Documents** (638ff27): the crate docs of `vnce`, `vnce_window`, `vnce_ui` and
+  `vnce_game`, Glide's key help, the architecture's crate table. README and the
+  shipping guide were already current (each phase updated them).
+- **The flaky GPU test** (f6ad144): the SIGSEGV happened in 1 of the last 34 CI runs
+  (2026-11-25, lavapipe), right after the first test of `tests/target.rs` while the
+  others created their devices in parallel. `Gpu::new` now creates the process's GPU
+  under a lock, so concurrent callers share one device; a test spawns eight threads.
+  Not reproducible here (Windows); the CI will tell over time.
+- **The front page**: `docs/index.md` with pictures of Glide, Isle and Relay
+  (`docs/images/`, made with the showcases' snapshot tests on the GPU: in-game frames,
+  which `VNCE_WINDOW_SCREENSHOT` cannot reach because the games open on their title
+  screens), the features, a first program, the chapters, every example; the README shows
+  the same pictures from their raw URLs (so crates.io shows them).
+- **The wiki** was turned on (`has_wiki`) with the user's approval, but GitHub creates a
+  wiki's git repository only when its first page is saved on the web; the `Home` page
+  that points to the documentation waits for that.

@@ -9,7 +9,15 @@
 `vnce` is a Rust library for building graphics, animations and games that run in the
 terminal, rendered on the **CPU** or the **GPU**.
 
-It is part of the **Variation** ecosystem.
+It is part of the **Variation** ecosystem. The [front page](docs/index.md) has an
+overview, the showcases and every example.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/hanilr/VNCE/main/docs/images/glide.png" alt="Glide: a glider over a low-poly island" width="32%">
+  <img src="https://raw.githubusercontent.com/hanilr/VNCE/main/docs/images/isle.png" alt="Isle: an isometric island at dusk" width="32%">
+  <img src="https://raw.githubusercontent.com/hanilr/VNCE/main/docs/images/relay.png" alt="Relay: a dark station with a 3D reactor core" width="32%">
+</p>
+<p align="center"><em>The showcases: Glide (3D), Isle (2.5D) and Relay (2D).</em></p>
 
 > **Status:** early development, version 0.5 (Phase 27: core types, terminal layer, game
 > loop, pixel graphics, terminal graphics protocols, GPU rendering with light and fog,
@@ -103,7 +111,8 @@ feature the udev ones for gamepads (`libudev-dev` on Debian / Ubuntu, `systemd-d
 Fedora).
 
 New to the engine? The [tutorial](docs/tutorial/README.md) builds a game step by step,
-from the first window to sprites, tile maps, scenes, saving and sound.
+from the first window to sprites, tile maps, scenes, saving and sound, then the GPU, 3D,
+a game in its own window, gamepads and text in every language.
 
 Run the bundled examples (press `q` or `Esc` to quit):
 
@@ -189,6 +198,7 @@ cargo fmt --all --check
 | `crates/vnce-assets/`     | Assets by name, packs, hot reload (`vnce_assets`). |
 | `crates/vnce-window/`     | Native window (`vnce_window`).                |
 | `tools/gen-block-tables/` | Generates block-character tables.             |
+| `docs/index.md`           | The front page: overview, showcases, examples. |
 | `docs/ARCHITECTURE.md`    | High-level design.                            |
 | `docs/SHIPPING-GAMES.md`  | Releasing a game in a native window.          |
 | `docs/RELEASING.md`       | Releasing the engine's crates.                |
