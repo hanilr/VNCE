@@ -121,6 +121,14 @@ path = "examples/cascade/main.rs"
 required-features = ["game", "ui"]
 test = true
 
+# The platformer showcase: sound with `audio`, its own window with `window`. Its smoke
+# tests run with `cargo test --example spire`.
+[[example]]
+name = "spire"
+path = "examples/spire/main.rs"
+required-features = ["game", "ui"]
+test = true
+
 [[example]]
 name = "sfx"
 required-features = ["audio", "ui"]
