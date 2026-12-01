@@ -140,8 +140,8 @@ cargo run --release --example relay --features gpu,audio   # the showcase: every
 cargo run --release --example isle --features gpu,audio    # the 2.5D showcase: an isometric island
 cargo run --release --example glide --features gpu,audio   # the 3D showcase: a flight through rings
 cargo run --release --example glide --features gpu,window,audio   # … in a native window, with a gamepad
-cargo run --release --example spire --features audio       # the platformer showcase: a wizard's escape
-cargo run --release --example cascade --features audio     # the puzzle showcase: falling gems
+cargo run --release --example spire --features gpu,audio   # the platformer showcase: a wizard's escape
+cargo run --release --example cascade --features gpu,audio # the puzzle showcase: falling gems
 cargo run --release --example raster  # pixel graphics; M: pixel mode, D: dithering
 cargo run --release --example raster -- image.png   # show a PNG image
 cargo run --release --example image   # real pixels (Kitty / Sixel / iTerm2); G: method

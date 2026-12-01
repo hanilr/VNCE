@@ -11,9 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Two more showcases (Phase 30): **Spire**, a platformer in which a wizard escapes a
   tower, and **Cascade**, a falling-block puzzle with pieces of three to five cells
-  (`cargo run --release --example spire` / `cascade`, with `--features audio` for
-  sound). Both began as games other AI agents wrote with only the published crate, and
-  were then given their own story, rules, art and music.
+  (`cargo run --release --example spire` / `cascade`, with `--features gpu,audio` for
+  the GPU and sound). With the `gpu` feature a fragment shader paints Spire's tower wall
+  (moonbeams, dust, torch light) and Cascade's cave light; without a GPU the CPU does,
+  and `V` switches between them. Both began as games other AI agents wrote with only the
+  published crate, and were then given their own story, rules, art and music.
 
 ## [1.0.0] - 2026-11-30
 
