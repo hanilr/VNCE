@@ -17,7 +17,12 @@ overview, the showcases and every example.
   <img src="https://raw.githubusercontent.com/hanilr/VNCE/main/docs/images/isle.png" alt="Isle: an isometric island at dusk" width="32%">
   <img src="https://raw.githubusercontent.com/hanilr/VNCE/main/docs/images/relay.png" alt="Relay: a dark station with a 3D reactor core" width="32%">
 </p>
-<p align="center"><em>The showcases: Glide (3D), Isle (2.5D) and Relay (2D).</em></p>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/hanilr/VNCE/main/docs/images/spire.png" alt="Spire: a wizard casting a spell at an imp in a tower hall" width="32%">
+  <img src="https://raw.githubusercontent.com/hanilr/VNCE/main/docs/images/cascade.png" alt="Cascade: gem pieces falling into a teal well" width="32%">
+</p>
+<p align="center"><em>The showcases: Glide (3D), Isle (2.5D), Relay (2D), Spire (platformer)
+and Cascade (puzzle).</em></p>
 
 > **Status:** stable. From version 1.0 on, the API follows Semantic Versioning: a game
 > written for 1.0 builds with every later 1.x version (see
@@ -135,6 +140,8 @@ cargo run --release --example relay --features gpu,audio   # the showcase: every
 cargo run --release --example isle --features gpu,audio    # the 2.5D showcase: an isometric island
 cargo run --release --example glide --features gpu,audio   # the 3D showcase: a flight through rings
 cargo run --release --example glide --features gpu,window,audio   # … in a native window, with a gamepad
+cargo run --release --example spire --features audio       # the platformer showcase: a wizard's escape
+cargo run --release --example cascade --features audio     # the puzzle showcase: falling gems
 cargo run --release --example raster  # pixel graphics; M: pixel mode, D: dithering
 cargo run --release --example raster -- image.png   # show a PNG image
 cargo run --release --example image   # real pixels (Kitty / Sixel / iTerm2); G: method

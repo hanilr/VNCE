@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Two more showcases (Phase 30): **Spire**, a platformer in which a wizard escapes a
+  tower, and **Cascade**, a falling-block puzzle with pieces of three to five cells
+  (`cargo run --release --example spire` / `cascade`, with `--features audio` for
+  sound). Both began as games other AI agents wrote with only the published crate, and
+  were then given their own story, rules, art and music.
+
 ## [1.0.0] - 2026-11-30
 
 The first stable release (Phase 29): the public API was reviewed once so that it can

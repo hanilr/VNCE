@@ -1,7 +1,7 @@
 # Plan: Phase 30 — Two arcade showcases, "Cascade" and "Spire"
 
 **Date:** 2026-12-01
-**Status:** Approved (the user chose a mixed piece set for the falling-block game and a
+**Status:** Done (the user chose a mixed piece set for the falling-block game and a
 wizard escaping a tower for the platformer, and approved the plan on 2026-12-01)
 
 ## Goal

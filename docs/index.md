@@ -20,15 +20,21 @@ one ([what that covers](STABILITY.md)).
 
 ## The showcases
 
-Three games in the repository show the engine as part of play.
+Five games in the repository show the engine as part of play.
 
 | | |
 | --- | --- |
 | ![Glide: a glider over a low-poly island](images/glide.png) | **Glide**, 3D: fly a small craft through rings over endless low-poly land, from sunrise to sunset. GPU meshes with a sun, fog and a sky shader, or the CPU without a GPU; gamepads, mouse look, chase, cockpit and orbit cameras and a photo mode. `cargo run --release --example glide --features gpu,audio` |
 | ![Isle: an isometric island at dusk](images/isle.png) | **Isle**, 2.5D: explore an isometric island, collect light crystals and light the beacon before night. A turning camera, heights and stairs, day and night, rain, path finding with a click. `cargo run --release --example isle --features gpu,audio` |
 | ![Relay: a dark station with a 3D reactor core](images/relay.png) | **Relay**, 2D: bring the power cores of a dark signal station back to its relay. Each wing shows one part of the engine: tile maps and lighting, a GPU nebula, a 3D reactor, every pixel mode, a sound lab and an archive of widgets. `cargo run --release --example relay --features gpu,audio` |
+| ![Spire: a wizard casting a spell at an imp in a tower hall](images/spire.png) | **Spire**, platformer: a young wizard escapes a tower past slimes, spiked imps and spike pits; spells cost mana sparks, rune stones hide sparks and a ward potion. A tile map built in code, sprites drawn in code, a camera, collision, scenes, particles, an original theme and every pixel mode. `cargo run --release --example spire --features audio` |
+| ![Cascade: gem pieces falling into a teal well](images/cascade.png) | **Cascade**, puzzle: gems of three, four and five cells fall into a 12 × 22 well; clear up to five rows at once. Drawn only with cells and widgets, so it looks the same in a terminal and a window; settings, zoom and a save file. `cargo run --release --example cascade --features audio` |
 
 Add `window` to the features to play them in a window (`--features gpu,window,audio`).
+
+Spire and Cascade began as a test of how easy vnce is to pick up: other AI agents wrote
+a platformer and a falling-block game with nothing but the published `vnce = "1"` crate
+and its documentation. They were then given their own story, rules, art and music.
 
 ## What it does
 
@@ -120,6 +126,8 @@ Clone the repository and run them (`q` or `Esc` quits):
 | `cargo run --release --example relay --features gpu,audio` | the 2D showcase |
 | `cargo run --release --example isle --features gpu,audio` | the 2.5D showcase |
 | `cargo run --release --example glide --features gpu,audio` | the 3D showcase |
+| `cargo run --release --example spire --features audio` | the platformer showcase |
+| `cargo run --release --example cascade --features audio` | the puzzle showcase |
 
 ## More
 
