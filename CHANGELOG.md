@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-01
+
 ### Added
 
 - Two more showcases (Phase 30): **Spire**, a platformer in which a wizard escapes a
@@ -636,7 +638,8 @@ follow Semantic Versioning from 1.0.0 on.
   hides the answers after it; an `ESC` inside a sequence cancels it, as in xterm.
 - The raster robustness tests build without the `png` feature.
 
-[Unreleased]: https://github.com/hanilr/VNCE/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/hanilr/VNCE/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/hanilr/VNCE/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/hanilr/VNCE/compare/v0.6.0...v1.0.0
 [0.6.0]: https://github.com/hanilr/VNCE/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/hanilr/VNCE/compare/v0.5.0...v0.5.1
