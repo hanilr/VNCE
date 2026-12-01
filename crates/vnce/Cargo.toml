@@ -113,6 +113,14 @@ path = "examples/glide/main.rs"
 required-features = ["game", "ui"]
 test = true
 
+# The falling-block showcase: sound with `audio`, its own window with `window`. Its smoke
+# tests run with `cargo test --example cascade`.
+[[example]]
+name = "cascade"
+path = "examples/cascade/main.rs"
+required-features = ["game", "ui"]
+test = true
+
 [[example]]
 name = "sfx"
 required-features = ["audio", "ui"]
