@@ -5,6 +5,7 @@
 use std::collections::VecDeque;
 
 use vnce::core::{Buffer, Color, Rect, Style};
+use vnce::raster::Canvas;
 use vnce::ui::{Block, BorderType, Clear, Line, Widget};
 
 use crate::game::{COLS, Cascade, Kind, Mode, Piece, ROWS, Scale, Settings};
@@ -113,16 +114,33 @@ fn layout(area: Rect, scale: Scale) -> Layout {
 // Public entry point
 // ---------------------------------------------------------------------------------------
 
+/// What is drawn behind the game and by whom.
+pub struct Scenery<'a> {
+    /// The backdrop, one pixel per cell of the area (a plain gradient without it).
+    pub backdrop: Option<&'a Canvas>,
+    /// Which processor painted it ("GPU" or "CPU").
+    pub renderer: &'a str,
+}
+
+impl Scenery<'_> {
+    /// A plain gradient, for tests.
+    #[cfg(test)]
+    pub const PLAIN: Scenery<'static> = Scenery {
+        backdrop: None,
+        renderer: "CPU",
+    };
+}
+
 /// Draws the whole screen for the current mode.
-pub fn draw(buffer: &mut Buffer, area: Rect, game: &Cascade) {
-    draw_background(buffer, area);
+pub fn draw(buffer: &mut Buffer, area: Rect, game: &Cascade, scenery: &Scenery<'_>) {
+    draw_background(buffer, area, scenery.backdrop);
     let layout = layout(area, game.settings.scale);
     if layout.too_small {
         draw_too_small(buffer, area);
         return;
     }
     if game.mode == Mode::Title {
-        draw_title(buffer, area, game);
+        draw_title(buffer, area, game, scenery.renderer);
         return;
     }
     if game.mode == Mode::Settings {
@@ -130,7 +148,7 @@ pub fn draw(buffer: &mut Buffer, area: Rect, game: &Cascade) {
         return;
     }
 
-    draw_play(buffer, &layout, game);
+    draw_play(buffer, &layout, game, scenery.renderer);
 
     match game.mode {
         Mode::Paused => {
@@ -149,7 +167,24 @@ pub fn draw(buffer: &mut Buffer, area: Rect, game: &Cascade) {
 // Background and title screen
 // ---------------------------------------------------------------------------------------
 
-fn draw_background(buffer: &mut Buffer, area: Rect) {
+fn draw_background(buffer: &mut Buffer, area: Rect, backdrop: Option<&Canvas>) {
+    // The backdrop gives every cell its own background color.
+    if let Some(picture) = backdrop.filter(|picture| {
+        (picture.width(), picture.height()) == (u32::from(area.width), u32::from(area.height))
+    }) {
+        for y in 0..area.height {
+            for x in 0..area.width {
+                if let Some(pixel) = picture.get(u32::from(x), u32::from(y)) {
+                    let color = Color::rgb(pixel.r, pixel.g, pixel.b);
+                    buffer.set_style(
+                        Rect::new(area.x + x, area.y + y, 1, 1),
+                        Style::new().bg(color),
+                    );
+                }
+            }
+        }
+        return;
+    }
     for y in area.top()..area.bottom() {
         let t = if area.height > 1 {
             f32::from(y) / f32::from(area.height - 1)
@@ -176,7 +211,7 @@ fn draw_stars(buffer: &mut Buffer, area: Rect, time: f32) {
     }
 }
 
-fn draw_title(buffer: &mut Buffer, area: Rect, game: &Cascade) {
+fn draw_title(buffer: &mut Buffer, area: Rect, game: &Cascade, renderer: &str) {
     draw_stars(buffer, area, game.time);
 
     let logo = "CASCADE";
@@ -254,11 +289,17 @@ fn draw_title(buffer: &mut Buffer, area: Rect, game: &Cascade) {
         Style::new().fg(CYAN).bold(),
     );
 
+    let credit = format!("MADE WITH VNCE  ·  BACKDROP {renderer}  ·  V SWITCH");
+    let credit = if credit.chars().count() <= usize::from(area.width) {
+        credit
+    } else {
+        "MADE WITH VNCE".to_owned()
+    };
     center_text(
         buffer,
         area,
         area.bottom().saturating_sub(1),
-        "MADE WITH VNCE",
+        &credit,
         Style::new().fg(Color::rgb(94, 82, 52)).bold(),
     );
 }
@@ -369,9 +410,9 @@ fn draw_too_small(buffer: &mut Buffer, area: Rect) {
 // The playfield
 // ---------------------------------------------------------------------------------------
 
-fn draw_play(buffer: &mut Buffer, layout: &Layout, game: &Cascade) {
+fn draw_play(buffer: &mut Buffer, layout: &Layout, game: &Cascade, renderer: &str) {
     if let Some(header) = layout.header {
-        draw_header(buffer, header, game, layout.stats.is_none());
+        draw_header(buffer, header, game, layout.stats.is_none(), renderer);
     }
     if let Some(footer) = layout.footer {
         draw_footer(buffer, footer);
@@ -408,7 +449,7 @@ fn draw_play(buffer: &mut Buffer, layout: &Layout, game: &Cascade) {
     }
 }
 
-fn draw_header(buffer: &mut Buffer, header: Rect, game: &Cascade, compact: bool) {
+fn draw_header(buffer: &mut Buffer, header: Rect, game: &Cascade, compact: bool, renderer: &str) {
     buffer.set_style(header, Style::new().bg(PANEL_BG));
     if compact {
         let info = if header.width >= 36 {
@@ -443,7 +484,7 @@ fn draw_header(buffer: &mut Buffer, header: Rect, game: &Cascade, compact: bool)
         Style::new().fg(ACCENT).bold(),
     );
 
-    let best = format!("BEST {}", number(game.best));
+    let best = format!("{renderer}  ·  BEST {}", number(game.best));
     let right = header
         .width
         .saturating_sub(u16::try_from(best.len()).unwrap_or(0) + 2);
@@ -452,7 +493,9 @@ fn draw_header(buffer: &mut Buffer, header: Rect, game: &Cascade, compact: bool)
 
 fn draw_footer(buffer: &mut Buffer, footer: Rect) {
     buffer.set_style(footer, Style::new().bg(PANEL_BG));
-    let text = if footer.width >= 80 {
+    let text = if footer.width >= 86 {
+        "←→ MOVE   ↑/X ROTATE   SPACE DROP   C HOLD   +- ZOOM   F11 SCREEN   V GPU   P PAUSE"
+    } else if footer.width >= 80 {
         "←→ MOVE   ↑/X ROTATE   SPACE DROP   C HOLD   +- ZOOM   F11 SCREEN   P PAUSE"
     } else if footer.width >= 58 {
         "←→ MOVE   ↑/X ROTATE   C HOLD   +- ZOOM   F11 SCREEN"
@@ -560,7 +603,7 @@ fn draw_hold(buffer: &mut Buffer, area: Rect, game: &Cascade, cell: u16) {
 }
 
 fn draw_keys(buffer: &mut Buffer, area: Rect) {
-    const ROWS: [(&str, &str); 12] = [
+    const ROWS: [(&str, &str); 13] = [
         ("←→", "MOVE"),
         ("↑ X", "ROTATE"),
         ("Z", "ROTATE CCW"),
@@ -569,6 +612,7 @@ fn draw_keys(buffer: &mut Buffer, area: Rect) {
         ("C", "HOLD"),
         ("+ -", "ZOOM"),
         ("F11", "FULLSCREEN"),
+        ("V", "GPU / CPU"),
         ("O", "OPTIONS"),
         ("P", "PAUSE"),
         ("R", "RESTART"),

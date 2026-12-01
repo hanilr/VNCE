@@ -1429,7 +1429,15 @@ mod tests {
                 ] {
                     let mut buffer = Buffer::empty(Size::new(width, height));
                     let area = buffer.area();
-                    crate::ui::draw(&mut buffer, area, &game);
+                    crate::ui::draw(&mut buffer, area, &game, &crate::ui::Scenery::PLAIN);
+                    // And with a backdrop, which colors every cell.
+                    let mut picture = vnce::raster::Canvas::new(width.into(), height.into());
+                    crate::backdrop::paint(&mut picture, 1.0, 0.5);
+                    let scenery = crate::ui::Scenery {
+                        backdrop: Some(&picture),
+                        renderer: "GPU",
+                    };
+                    crate::ui::draw(&mut buffer, area, &game, &scenery);
                 }
             }
         }
