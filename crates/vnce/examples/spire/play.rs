@@ -13,14 +13,13 @@ use vnce::runtime::Context;
 use vnce::term::Frame;
 
 use crate::art::{
-    TILE, bolt_canvas, draw_background, draw_gate, draw_torch, glow, imp_sheet, potion_canvas,
-    slime_sheet, spark_sheet, tile_id, tileset, wizard_sheet,
+    TILE, bolt_canvas, draw_background, draw_banners, draw_gate, draw_torch, glow, imp_sheet,
+    potion_canvas, slime_sheet, spark_sheet, tile_id, tileset, wizard_sheet,
 };
 use crate::audio::Sfx;
 use crate::level::{self, EnemyKind, Gift};
-use crate::{
-    Action, GameOver, Pause, Shared, Victory, cycle_method, help_line, present, status_line, view,
-};
+use crate::visuals::{MAX_TORCHES, TorchLight};
+use crate::{Action, GameOver, Pause, Shared, Victory, help_line, present, status_line, view};
 
 const GRAVITY: f32 = 900.0;
 const JUMP_SPEED: f32 = 315.0;
@@ -659,11 +658,41 @@ impl Play {
         })
     }
 
+    /// The torches whose light the GPU paints on the wall: the (up to) three nearest the
+    /// middle of the view, with their flames in screen pixels.
+    fn torch_lights(&self, offset: (i32, i32), width: u32) -> Vec<TorchLight> {
+        let middle = offset.0 as f32 + width as f32 / 2.0;
+        let mut lights: Vec<(f32, TorchLight)> = self
+            .torches
+            .iter()
+            .enumerate()
+            .map(|(index, &(x, y))| {
+                let light = TorchLight {
+                    x: x + 4.0 - offset.0 as f32,
+                    y: y - 2.0 - offset.1 as f32,
+                    seed: index as f32 * 1.7,
+                };
+                ((x - middle).abs(), light)
+            })
+            .collect();
+        lights.sort_by(|a, b| a.0.total_cmp(&b.0));
+        lights
+            .into_iter()
+            .take(MAX_TORCHES)
+            .map(|(_, light)| light)
+            .collect()
+    }
+
     /// Draws the hall as seen by the camera, `alpha` of the way to the next update, at
-    /// `time` seconds.
-    fn draw_world(&self, canvas: &mut Canvas, alpha: f32, time: f32) {
+    /// `time` seconds. `wall` is the far wall already painted (by the GPU or the CPU);
+    /// without it the CPU draws it here.
+    fn draw_world(&self, canvas: &mut Canvas, alpha: f32, time: f32, wall: bool) {
         let offset = self.camera.offset(alpha);
-        draw_background(canvas, offset, time);
+        if wall {
+            draw_banners(canvas, offset, time);
+        } else {
+            draw_background(canvas, offset, time);
+        }
         let screen = |x: f32, y: f32| (x.round() as i32 - offset.0, y.round() as i32 - offset.1);
 
         for (index, &(x, y)) in self.torches.iter().enumerate() {
@@ -777,9 +806,7 @@ impl Scene<Shared> for Play {
 
     fn update(&mut self, shared: &mut Shared, ctx: &mut Context) -> Transition<Shared> {
         let dt = ctx.dt_secs();
-        if shared.controls.was_pressed(Action::Method, ctx.input()) {
-            cycle_method(shared, ctx);
-        }
+        shared.display_keys(ctx);
         match self.mode {
             Mode::Falling(left) => return self.update_falling(shared, left, dt),
             Mode::Escaping(time) => return self.update_escaping(shared, ctx, time),
@@ -824,31 +851,39 @@ impl Scene<Shared> for Play {
         Transition::None
     }
 
-    fn render(&mut self, _shared: &Shared, ctx: &Context, frame: &mut Frame<'_>) {
+    fn render(&mut self, shared: &Shared, ctx: &Context, frame: &mut Frame<'_>) {
         let (area, width, height) = view(ctx, frame);
         if width > 0 {
             if self.camera.viewport() != (width as f32, height as f32) {
                 self.camera.set_viewport(width as f32, height as f32);
             }
-            let mut canvas = Canvas::new(width, height);
-            self.draw_world(&mut canvas, ctx.alpha(), ctx.elapsed().as_secs_f32());
+            let time = ctx.elapsed().as_secs_f32();
+            let offset = self.camera.offset(ctx.alpha());
+            let torches = self.torch_lights(offset, width);
+            let mut canvas = shared
+                .visuals
+                .borrow_mut()
+                .wall(width, height, offset, time, &torches)
+                .clone();
+            self.draw_world(&mut canvas, ctx.alpha(), time, true);
             present(frame, area, &canvas);
         }
         let ward = if self.wizard.warded { " · WARD" } else { "" };
         status_line(
             frame,
             &format!(
-                " SPIRE · SCORE {:06} · MANA {:02} · LIVES {} · TIME {:03}{ward} · {:.0} fps",
+                " SPIRE · SCORE {:06} · MANA {:02} · LIVES {} · TIME {:03}{ward} · {} · {:.0} fps",
                 self.score,
                 self.mana,
                 self.lives,
                 self.time_left.ceil() as u32,
+                shared.renderer(),
                 ctx.fps()
             ),
         );
         help_line(
             frame,
-            " ←→/AD: Move · X: Run · Space/↑/W: Jump · C/K: Spell · P: Pause · G: Mode",
+            " ←→/AD: Move · X: Run · Space/↑/W: Jump · C/K: Spell · P: Pause · G: Mode · V: GPU",
         );
     }
 }
@@ -879,7 +914,7 @@ mod tests {
             play.camera.center_on(x + 200.0, 120.0);
             play.camera.update(Duration::from_millis(16), None);
             let mut canvas = Canvas::new(400, 240);
-            play.draw_world(&mut canvas, 1.0, 0.3);
+            play.draw_world(&mut canvas, 1.0, 0.3, false);
             let png = canvas
                 .scaled(1200, 720)
                 .to_png()

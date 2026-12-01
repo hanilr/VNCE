@@ -14,11 +14,14 @@
 //!
 //! ```sh
 //! cargo run --release --example spire
-//! cargo run --release --example spire --features audio,window   # sound, own window
+//! cargo run --release --example spire --features gpu,audio,window   # GPU, sound, window
 //! ```
 //!
+//! With the `gpu` feature a fragment shader paints the tower's far wall with moonbeams,
+//! drifting dust and torch light; without a GPU the CPU draws the plain wall.
+//!
 //! `←→` / `AD`: move · `X` / `J`: run · `Space` / `↑` / `W`: jump · `C` / `K`: spell ·
-//! `P` / `Esc`: pause · `G`: display method · `Q`: quit.
+//! `P` / `Esc`: pause · `G`: display method · `V`: GPU / CPU wall · `Q`: quit.
 
 // Game code converts freely between pixels, tiles and floats; every value stays far inside
 // the target ranges.
@@ -36,7 +39,9 @@ mod art;
 mod audio;
 mod level;
 mod play;
+mod visuals;
 
+use std::cell::RefCell;
 use std::time::Duration;
 
 use vnce::core::{Color, Rect, Style};
@@ -46,9 +51,10 @@ use vnce::runtime::{Context, RunConfig, RunError};
 use vnce::term::{Frame, GamepadAxis, GamepadButton, GraphicsMode, KeyCode};
 use vnce::ui::{Alignment, Block, BorderType, Clear, Line, Padding, Paragraph, Widget};
 
-use crate::art::{TILE, draw_background, draw_torch};
+use crate::art::{TILE, draw_banners, draw_torch};
 use crate::audio::{Sfx, Sounds};
 use crate::play::Play;
+use crate::visuals::Visuals;
 
 /// What the player can do; keys and gamepad buttons are bound to these.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,6 +68,7 @@ pub(crate) enum Action {
     Confirm,
     Quit,
     Method,
+    Gpu,
 }
 
 fn controls() -> ActionMap<Action> {
@@ -83,6 +90,7 @@ fn controls() -> ActionMap<Action> {
         .bind(Action::Confirm, ' ')
         .bind(Action::Quit, 'q')
         .bind(Action::Method, 'g')
+        .bind(Action::Gpu, 'v')
         .bind(Action::Left, GamepadButton::DPadLeft)
         .bind(Action::Left, Binding::stick(GamepadAxis::LeftX, false))
         .bind(Action::Right, GamepadButton::DPadRight)
@@ -102,10 +110,12 @@ pub(crate) struct Shared {
     best_time: Option<Duration>,
     sounds: Sounds,
     save: SaveFile,
+    /// The far wall, painted on the GPU or the CPU; scenes draw through `&Shared`.
+    visuals: RefCell<Visuals>,
 }
 
 impl Shared {
-    fn new(save: SaveFile, sound: bool) -> Self {
+    fn new(save: SaveFile, sound: bool, gpu: bool) -> Self {
         let best_score = save.get_or("best_score", 0);
         let best_time = save.get::<u64>("best_time_ms").map(Duration::from_millis);
         Self {
@@ -115,7 +125,23 @@ impl Shared {
             best_time,
             sounds: Sounds::new(sound),
             save,
+            visuals: RefCell::new(Visuals::new(gpu)),
         }
+    }
+
+    /// `G` changes the display method and `V` switches the wall between GPU and CPU.
+    fn display_keys(&self, ctx: &Context) {
+        if self.controls.was_pressed(Action::Method, ctx.input()) {
+            cycle_method(self, ctx);
+        }
+        if self.controls.was_pressed(Action::Gpu, ctx.input()) {
+            self.visuals.borrow_mut().toggle();
+        }
+    }
+
+    /// Which processor paints the wall.
+    fn renderer(&self) -> &'static str {
+        self.visuals.borrow().label()
     }
 
     /// Keeps a new best score (and escape time) and writes the save file.
@@ -250,10 +276,8 @@ impl Scene<Shared> for Title {
 
     fn update(&mut self, shared: &mut Shared, ctx: &mut Context) -> Transition<Shared> {
         self.time += ctx.dt_secs();
+        shared.display_keys(ctx);
         let input = ctx.input();
-        if shared.controls.was_pressed(Action::Method, input) {
-            cycle_method(shared, ctx);
-        }
         if shared.controls.was_pressed(Action::Quit, input) {
             return Transition::Quit;
         }
@@ -267,9 +291,13 @@ impl Scene<Shared> for Title {
     fn render(&mut self, shared: &Shared, ctx: &Context, frame: &mut Frame<'_>) {
         let (area, width, height) = view(ctx, frame);
         if width > 0 {
-            let mut canvas = Canvas::new(width, height);
             let offset = ((self.time * 20.0) as i32, 0);
-            draw_background(&mut canvas, offset, self.time);
+            let mut canvas = shared
+                .visuals
+                .borrow_mut()
+                .wall(width, height, offset, self.time, &[])
+                .clone();
+            draw_banners(&mut canvas, offset, self.time);
             let spacing = 96;
             let shift = offset.0.rem_euclid(spacing);
             for index in 0..=(width as i32 / spacing + 1) {
@@ -297,12 +325,13 @@ impl Scene<Shared> for Title {
                 Line::from(""),
                 Line::from("Enter / Space: start · Q: quit"),
                 Line::from(best),
+                Line::from(format!("Wall: {} · V switches", shared.renderer())),
             ],
             Color::rgb(110, 236, 226),
         );
         help_line(
             frame,
-            " ←→/AD: Move · X: Run · Space/↑/W: Jump · C/K: Spell · G: Mode",
+            " ←→/AD: Move · X: Run · Space/↑/W: Jump · C/K: Spell · G: Mode · V: GPU",
         );
     }
 }
@@ -420,7 +449,7 @@ impl Scene<Shared> for GameOver {
 }
 
 fn main() -> Result<(), RunError> {
-    let shared = Shared::new(SaveFile::open("vnce-spire"), true);
+    let shared = Shared::new(SaveFile::open("vnce-spire"), true, true);
     let mut scenes = SceneStack::new(Title { time: 0.0 }, shared);
     vnce::run(&mut scenes, RunConfig::default())
 }
@@ -489,7 +518,7 @@ mod tests {
     /// terminal; the game keeps running and the scene stack stays one deep.
     #[test]
     fn smoke_test_title_to_play() {
-        let shared = Shared::new(SaveFile::new(), false);
+        let shared = Shared::new(SaveFile::new(), false, false);
         let mut game = SceneStack::new(Title { time: 0.0 }, shared);
         let capabilities = Capabilities::default().with_key_release_events(true);
         let terminal = Terminal::new(TestBackend::new(90, 30), capabilities)
@@ -503,6 +532,7 @@ mod tests {
         press(&mut driver, 1800, 60, KeyCode::Char('p'));
         press(&mut driver, 2100, 60, KeyCode::Char('p'));
         press(&mut driver, 2400, 60, KeyCode::Char('g'));
+        press(&mut driver, 2600, 60, KeyCode::Char('v'));
         driver.push_event(
             Duration::from_millis(3000),
             Event::Key(KeyEvent::new(

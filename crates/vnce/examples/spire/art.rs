@@ -657,6 +657,21 @@ pub fn glow(canvas: &mut Canvas, cx: i32, cy: i32, radius: f32, color: (u8, u8, 
 /// Draws the inside of the tower: dark brick walls with parallax, tall arched windows
 /// with the moon outside, and hanging banners.
 pub fn draw_background(canvas: &mut Canvas, offset: (i32, i32), time: f32) {
+    draw_wall(canvas, offset, time);
+    draw_banners(canvas, offset, time);
+}
+
+/// How far the far wall has scrolled: half as far as the camera.
+pub fn far_offset(offset: (i32, i32)) -> (i32, i32) {
+    (
+        (offset.0 as f32 * 0.5) as i32,
+        (offset.1 as f32 * 0.5) as i32,
+    )
+}
+
+/// The far wall on the CPU: bricks and windows. The GPU paints the same wall with
+/// moonbeams, dust and torch light added (see `crate::visuals`).
+pub fn draw_wall(canvas: &mut Canvas, offset: (i32, i32), time: f32) {
     let w = canvas.width();
     let h = canvas.height();
     for y in 0..h {
@@ -671,8 +686,7 @@ pub fn draw_background(canvas: &mut Canvas, offset: (i32, i32), time: f32) {
 
     // Far bricks, scrolling at half speed.
     let mortar = Rgba::rgb(18, 15, 28);
-    let px = (offset.0 as f32 * 0.5) as i32;
-    let py = (offset.1 as f32 * 0.5) as i32;
+    let (px, py) = far_offset(offset);
     for y in 0..h as i32 {
         let wy = y + py;
         if wy.rem_euclid(12) == 0 {
@@ -711,8 +725,13 @@ pub fn draw_background(canvas: &mut Canvas, offset: (i32, i32), time: f32) {
         canvas.fill_rect(wx, wy + 26, 24, 2, sill);
         canvas.fill_rect(wx - 2, wy + 52, 28, 3, sill);
     }
+}
 
-    // Banners between the windows, swaying a little.
+/// Banners between the windows, swaying a little.
+pub fn draw_banners(canvas: &mut Canvas, offset: (i32, i32), time: f32) {
+    let w = canvas.width();
+    let (px, py) = far_offset(offset);
+    let first = (px - 80).div_euclid(160);
     let cloth = Rgba::rgb(120, 40, 70);
     let trim = Rgba::rgb(220, 180, 80);
     for index in first..=first + (w as i32 / 160) + 2 {
